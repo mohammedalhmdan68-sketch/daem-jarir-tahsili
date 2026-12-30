@@ -19,7 +19,7 @@ function sameOrigin(req,env){
 function provider(env,fetcher){
   parseConfig(env);const base=env.NEON_AUTH_BASE_URL;
   return async (path,{method='GET',token,body}={})=>{
-    const headers={Accept:'application/json',Origin:new URL(base).origin};
+    const headers={Accept:'application/json',Origin:'https://'+env.VERCEL_URL};
     if(token)headers.Authorization='Bearer '+token;
     if(body){headers['Content-Type']='application/json';}
     const r=await fetcher(base+path,{method,headers,body:body?JSON.stringify(body):undefined,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});

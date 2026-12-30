@@ -11,7 +11,7 @@ async function run({method='POST',body={action:'login',email:'tahsili-qa-123@exa
  await factory({env:{...env,...overrides},fetcher,loadGuard:async()=>guard})({method,body,headers:{host,origin:'https://'+host,'content-type':'application/json',...headers}},res);
  return {status:res.statusCode,body:res.body,h};
 }
-test('login creates secure session cookie; role comes from guard',async()=>{const r=await run();assert.equal(r.status,200);assert.deepEqual(r.body,{account});assert.match(r.h['Set-Cookie'],/Secure; HttpOnly; SameSite=Strict/);assert.ok(!JSON.stringify(r.body).includes(token));});
+test('login creates secure session cookie; role comes from guard',async()=>{const r=await run();assert.equal(r.status,200);assert.deepEqual(r.body,{account});assert.match(r.h['Set-Cookie'],/Secure; HttpOnly; SameSite=Strict/);assert.ok(!JSON.stringify(r.body).includes(token));assert.equal(calls[0][1].headers.Origin,'https://'+host);});
 test('production denied',async()=>assert.equal((await run({overrides:{VERCEL_ENV:'production'}})).status,404));
 test('other preview branch denied',async()=>assert.equal((await run({overrides:{VERCEL_GIT_COMMIT_REF:'other'}})).status,404));
 test('foreign origin denied',async()=>assert.equal((await run({headers:{origin:'https://foreign.test'}})).status,403));
