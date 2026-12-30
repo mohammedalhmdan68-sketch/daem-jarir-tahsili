@@ -29,3 +29,34 @@ function bankListV3(target){const g=generation;let seq=0;const live=()=>g===gene
  async function load(offset=0){let id=++seq;list.replaceChildren(adminEmpty('جارٍ جلب الأسئلة…'));try{const r=await learning('bank_list',{offset,...(sub.value?{subject:sub.value}:{}),...(grade.value?{grade:Number(grade.value)}:{}),...(state.value?{state:state.value}:{}),...(query.value.trim()?{query:query.value.trim()}: {})});if(!live()||id!==seq)return;list.replaceChildren(el('p','عدد الأسئلة: '+r.total));if(!r.questions.length){list.append(emptyState('لا توجد أسئلة','أضف سؤالًا جديدًا أو غيّر عوامل البحث.','book'));return;}for(const q of r.questions){const article=el('article');article.className='bank-record-v3';const meta=q.bank_meta||{};article.append(el('h4',names[q.subject]+' · '+q.skill),badge({draft:'مسودة',approved:'معتمد',retired:'مستبعد'}[q.status],q.status==='approved'?'active':''),el('p',[bankGrades[meta.grade],meta.unit,meta.lesson,meta.subskill].filter(Boolean).join(' · ')),questionCard(q,null,true));const d=el('details');d.append(el('summary','الحلول والتحكيم'),solutionCards(q),el('p','المصدر: '+(meta.source||'غير محدد')));article.append(d);const actions=el('div');actions.className='controls';actions.append(btn('تعديل',()=>{bankForm(editor,q,()=>load(offset));editor.scrollIntoView({block:'start'});}));if(q.status==='draft')actions.append(btn('اعتماد السؤال',()=>review(q,'approved',offset)));if(q.status==='approved')actions.append(btn('إعادته للمراجعة',()=>review(q,'draft',offset)));if(q.status==='retired')actions.append(btn('إعادته للمراجعة',()=>review(q,'draft',offset)));article.append(actions);list.append(article);}list.append(btn('السابق',()=>load(Math.max(0,offset-20)),!offset),btn('التالي',()=>load(offset+20),offset+20>=r.total));}catch(e){if(live())list.replaceChildren(adminEmpty(e.message));}}
  async function review(q,state,offset){if(!confirm(state==='approved'?'هل تحققت من السؤال والإجابة والحل والمصدر وتوافقه مع المنهج؟':'إعادة السؤال إلى المسودة؟'))return;try{await learning('bank_review',{questionId:q.id,state});load(offset);}catch(e){list.prepend(adminEmpty(e.message));}}for(const s of [sub,grade,state])s.addEventListener('change',()=>load());load();}
 async function bankCoverageV3(target){const g=generation;try{const r=await learning('bank_coverage');if(g!==generation||!target.isConnected)return;const rows=[];for(const k of Object.keys(names))for(const grade of ['1','2','3']){const matches=r.coverage.filter(x=>x.subject===k&&x.grade===grade);const count=state=>matches.filter(x=>x.status===state).reduce((n,x)=>n+Number(x.total),0);rows.push([names[k],bankGrades[grade],count('draft'),count('approved')]);}target.append(el('h3','التغطية حسب الصف والمادة'),reportTable(['المادة','الصف','مسودة','معتمد'],rows));}catch(e){target.append(adminEmpty(e.message));}}
+
+let notebookRequest=0;
+async function loadNotebook(view,offset=0){
+ const g=generation,seq=++notebookRequest,target=$(view+'-content');
+ if(!target)return;
+ target.replaceChildren(el('p','جارٍ تحميل سجلك…'));
+ if(currentAttempt||learningState?.openAttempt){target.replaceChildren(el('p','أكمل المحاولة الحالية قبل مراجعة سجلك.'));return;}
+ try{
+  const data=await learning(view==='mistakes'?'study_mistakes':'study_rules',{offset});
+  if(g!==generation||seq!==notebookRequest||$(view).hidden)return;
+  target.replaceChildren(el('p',(view==='mistakes'?'أخطاء تحتاج مراجعة: ':'القواعد التي تعلمتها: ')+data.total));
+  if(!data.items.length){target.append(emptyState(view==='mistakes'?'لا أخطاء متبقية':'لم تظهر قواعد بعد',view==='mistakes'?'تظهر هنا أخطاؤك من آخر إجابة مكتملة لكل سؤال.':'تظهر القواعد بعد إكمال الاختبارات والتدريبات.','book'));return;}
+  for(const q of data.items){
+   const d=el('details');d.className='notebook-item';d.append(el('summary',(names[q.subject]||q.subject)+' · '+(q.meta?.subskill||q.subskill||q.skill)));
+   if(view==='mistakes')d.append(questionCard(q,null,true),el('p','إجابتك: '+choiceLetters[q.answer-1]+' · الصواب: '+choiceLetters[q.correct-1]),solutionCards(q));
+   else{const rule=el('div');rule.className='solution-part solution-mental';rule.append(richText(q.mental));d.append(rule);}
+   target.append(d);
+  }
+  const step=view==='mistakes'?10:15;const controls=el('div');controls.className='controls';controls.append(btn('السابق',()=>loadNotebook(view,Math.max(0,offset-step)),offset===0),btn('التالي',()=>loadNotebook(view,offset+step),offset+step>=data.total));target.append(controls);
+ }catch(e){if(g===generation&&seq===notebookRequest)target.replaceChildren(el('p',e.message));}
+}
+async function loadStudySummary(g,av){
+ try{const r=await learning('study_summary');if(g!==generation)return;
+ const guide=$('guide-content'),chosen=r.recommendedSubject;
+ guide.replaceChildren(el('h3','أولوية التدريب الآن: '+(names[chosen]||'—')),el('p','توصية مبنية على أحدث إجابة مكتملة لكل سؤال.'));
+ if(r.recommendedSkill)guide.append(el('p','المهارة التي تحتاج دعمًا: '+r.recommendedSkill));
+ if(chosen)guide.append(btn('ابدأ التدريب الموصى به',()=>start('practice',chosen),(av[chosen]||0)<10));
+ const grid=el('div');grid.className='report-grid';grid.append(metric('أخطاء تحتاج مراجعة',r.mistakes),metric('قواعد تعلمتها',r.rules));guide.append(grid,btn('راجع دفتر أخطائك',()=>setPanel('mistakes')),btn('مكتبة القواعد الذهنية',()=>setPanel('rules')));
+ $('skills-content').replaceChildren(...(r.skills||[]).map(x=>metric((names[x.subject]||x.subject)+' · '+x.subskill,x.correct+' / '+x.total)));
+ }catch(e){if(g===generation)$('guide-content').append(el('p',e.message));}
+}

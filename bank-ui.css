@@ -7,3 +7,4 @@
 @media(max-width:480px){.question-v3{padding:12px}.question-options-ltr{gap:7px}.question-option{padding:8px;gap:5px}.question-letter{padding:3px 6px}.bank-form-v3{grid-template-columns:1fr}.bank-form-v3 label,.bank-form-v3>button{grid-column:1/-1}.bank-filters-v3{gap:8px}}
 
 @media(min-width:760px){.question-options-ltr{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.notebook-item{border:1px solid #d5e1e2;border-radius:14px;background:#fff;margin:10px 0;padding:12px;min-width:0}.notebook-item summary{font-weight:700;cursor:pointer;padding:6px 0}.notebook-item[open] summary{margin-bottom:10px}.notebook-item .question-v3{padding:10px}.question-option .question-rich{min-width:0}.question-option .formula-ltr{max-width:100%}

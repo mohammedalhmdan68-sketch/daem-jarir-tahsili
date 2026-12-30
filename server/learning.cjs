@@ -17,7 +17,8 @@ async function createStaffIdentity(env,fetcher,payload){
  return typeof result?.id==='string'&&result.id.length>0&&result.id.length<=512?result.id:null;
 }
 const subjects=new Set(['math','physics','chemistry','biology','ecology']);
-const studentActions=new Set(['status','start','attempt','answer','finish','result','practice_feedback']);
+const studyActions=new Set(['study_summary','study_mistakes','study_rules']);
+const studentActions=new Set(['status','start','attempt','answer','finish','result','practice_feedback',...studyActions]);
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
 const accountActions=new Set(['account_staff_list','account_approve','account_status','account_teacher_assign','staff_provision']);
 const codeActions=new Set(['student_create','student_rotate','student_batch_create','student_code_view','student_codes_view_class']);
@@ -35,6 +36,7 @@ function validate(body){
  const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action)&&!codeActions.has(action)&&!contentActions.has(action))return null;
  if(!accountActions.has(action)&&!codeActions.has(action)&&action!=='student_rename'&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
  const payload={};
+ if(studyActions.has(action)){if(Object.keys(body).some(k=>!['action','offset'].includes(k))||body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999)||action==='study_summary'&&body.offset!==undefined)return null;return {action,payload:{...(body.offset!==undefined?{offset:body.offset}:{})}};}
  if(contentActions.has(action)){
   const validText=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max;
   const keys=(allowed)=>Object.keys(body).every(k=>allowed.includes(k));
@@ -76,7 +78,7 @@ function validate(body){
  return {action,payload};
 }
 function createLearningRepository(sql){return async(actor,action,payload)=>{
- const r=bankActions.has(action)?await sql`SELECT tahsili.bank_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='practice_feedback'?await sql`SELECT tahsili.practice_feedback(${actor}::uuid,${JSON.stringify(payload)}::jsonb) AS data`:contentActions.has(action)?await sql`SELECT tahsili.staff_content_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='staff_provision_prepare'||action==='staff_provision_complete'?await sql`SELECT tahsili.staff_provision_action(${actor}::uuid,${action==='staff_provision_prepare'?'prepare':'complete'},${JSON.stringify(payload)}::jsonb) AS data`:codeActions.has(action)?await sql`SELECT tahsili.student_code_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
+ const r=studyActions.has(action)?await sql`SELECT tahsili.study_notebook(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:bankActions.has(action)?await sql`SELECT tahsili.bank_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='practice_feedback'?await sql`SELECT tahsili.practice_feedback(${actor}::uuid,${JSON.stringify(payload)}::jsonb) AS data`:contentActions.has(action)?await sql`SELECT tahsili.staff_content_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='staff_provision_prepare'||action==='staff_provision_complete'?await sql`SELECT tahsili.staff_provision_action(${actor}::uuid,${action==='staff_provision_prepare'?'prepare':'complete'},${JSON.stringify(payload)}::jsonb) AS data`:codeActions.has(action)?await sql`SELECT tahsili.student_code_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
  if(r.length!==1||typeof r[0].data!=='object')throw Error('Invalid response');return r[0].data;
 };}
 function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>studentSession(env,action,secret),loadGuard=async()=>{
