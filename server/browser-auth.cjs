@@ -23,7 +23,7 @@ function provider(env,fetcher){
     if(token)headers.Authorization='Bearer '+token;
     if(body){headers['Content-Type']='application/json';}
     const r=await fetcher(base+path,{method,headers,body:body?JSON.stringify(body):undefined,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});
-    if(!r.ok)return null;return r.json();
+    if(!r.ok){console.info('tahsili preview provider',path,r.status);return null;}return r.json();
   };
 }
 function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
@@ -54,12 +54,12 @@ function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
         if(token)await revoke(token).catch(()=>{});
         res.setHeader('Set-Cookie',cookie(null));
         const signed=await call('/sign-in/email',{method:'POST',body:{email:body.email,password:body.password,rememberMe:false}});
-        token=signed?.token;
+        token=signed?.token;console.info('tahsili preview sign-in issued session',validToken(token));
       }
       if(!validToken(token))return send(401,{error:'unauthorized'});
       // Fresh provider-issued JWT on every request; no JWT or session token exposed to JS.
       const jwt=await call('/token',{token});
-      const actor=jwt?.token?await (await guard())(jwt.token):null;
+      const actor=jwt?.token?await (await guard())(jwt.token):null;console.info('tahsili preview jwt and account',!!jwt?.token,!!actor);
       if(!actor){
         res.setHeader('Set-Cookie',cookie(null));
         if(req.method==='POST')await revoke(token).catch(()=>{});

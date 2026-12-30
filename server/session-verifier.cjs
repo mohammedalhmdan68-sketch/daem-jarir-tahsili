@@ -22,7 +22,7 @@ function createVerifier({env=process.env,jose}) {
       });
       if(typeof payload.sub!=='string'||!payload.sub||payload.sub.length>512) return null;
       return {subject:payload.sub,verified:true};
-    }catch{return null;}
+    }catch(e){if(env.VERCEL_ENV==='preview')console.info('tahsili preview JWT rejected',typeof e?.code==='string'?e.code:'verification_failed');return null;}
   };
 }
 module.exports={parseConfig,createVerifier};
