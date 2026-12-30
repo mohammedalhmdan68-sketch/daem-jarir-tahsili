@@ -1,0 +1,26 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {factory,validate,createLearningRepository}=require('./learning.cjs');
+const id='5b525226-87b1-4ef8-a100-000000000002',host='review.example.test',base='https://ep-test.neonauth.neon.tech/neondb/auth';
+const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'review/tahsili-foundation-20261230',VERCEL_URL:host,NEON_AUTH_BASE_URL:base,NEON_AUTH_JWKS_URL:base+'/.well-known/jwks.json',TAHSILI_AUTH_AUDIENCE:new URL(base).origin};
+const pair='__Secure-neon-auth.session_token=test-session-token-1234567890.signature',cookie='__Host-tahsili-session='+Buffer.from(pair).toString('base64url');
+let executed;
+async function invoke({body={action:'status'},role='student',headers={},method='POST',overrides={},actor=true,result={diagnosticReady:false}}={}){
+ executed=undefined;const h={};const res={setHeader:(k,v)=>h[k]=v,end:s=>res.body=JSON.parse(s)};
+ await factory({env:{...env,...overrides},fetcher:async()=>({ok:true,json:async()=>({token:'signed.jwt.test'})}),loadGuard:async()=>async()=>actor?{id,role}:null,loadLearning:async()=>async(...args)=>{executed=args;return result;}})({method,body,headers:{host,origin:'https://'+host,'content-type':'application/json',cookie,...headers}},res);
+ return {status:res.statusCode,body:res.body,h};
+}
+test('server-derived actor passed to RPC',async()=>{assert.equal((await invoke()).status,200);assert.deepEqual(executed,[id,'status',{}]);});
+test('client cannot send actor id or school id',async()=>{assert.equal((await invoke({body:{action:'status',actorId:id}})).status,400);assert.equal(executed,undefined);});
+test('student cannot view staff report',async()=>assert.equal((await invoke({body:{action:'staff_report'}})).status,403));
+for(const role of ['teacher','admin','deputy']){test(role+' reports allowed',async()=>assert.equal((await invoke({role,body:{action:'staff_report'}})).status,200));test(role+' cannot take assessment',async()=>assert.equal((await invoke({role,body:{action:'start',kind:'diagnostic'}})).status,403));}
+test('disabled account denied',async()=>assert.equal((await invoke({actor:false})).status,401));
+test('no cookie denied',async()=>assert.equal((await invoke({headers:{cookie:''}})).status,401));
+test('foreign origin denied',async()=>assert.equal((await invoke({headers:{origin:'https://evil.test'}})).status,403));
+test('production denied',async()=>assert.equal((await invoke({overrides:{VERCEL_ENV:'production'}})).status,404));
+test('other preview denied',async()=>assert.equal((await invoke({overrides:{VERCEL_GIT_COMMIT_REF:'other'}})).status,404));
+test('GET denied',async()=>assert.equal((await invoke({method:'GET'})).status,405));
+test('empty bank error stays distinct',async()=>assert.equal((await invoke({result:{error:'bank_not_ready'}})).status,409));
+test('invalid choice and attempt id rejected',()=>{assert.equal(validate({action:'answer',attemptId:id,position:1,choice:5}),null);assert.equal(validate({action:'answer',attemptId:'invalid',position:1,choice:1}),null);});
+test('practice requires valid subject',()=>{assert.equal(validate({action:'start',kind:'practice'}),null);assert.deepEqual(validate({action:'start',kind:'practice',subject:'math'}),{action:'start',payload:{kind:'practice',subject:'math'}});});
+test('parameterized DB call',async()=>{const repo=createLearningRepository(async(strings,...args)=>{assert.equal(args[0],id);assert.equal(args[1],'answer');assert.equal(args[2],JSON.stringify({choice:1}));return [{data:{saved:true}}];});assert.deepEqual(await repo(id,'answer',{choice:1}),{saved:true});});
