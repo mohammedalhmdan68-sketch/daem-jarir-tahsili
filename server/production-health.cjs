@@ -9,13 +9,13 @@ function factory({env=process.env,openSql=async url=>(await import('@neondatabas
  if(!pending||now()>=expires){expires=now()+30000;pending=(async()=>{
  const db=await checkDatabase(env,openSql);if(!Object.values(db).every(Boolean)||!await checkJwks(env,fetcher))return false;
  const sql=await openSql(validateRuntimeUrl(env.TAHSILI_RUNTIME_DATABASE_URL));
- const rows=await sql`SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='tahsili' AND c.relkind='r' AND c.relrowsecurity)=8
+ const rows=await sql`SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='tahsili' AND c.relkind='r' AND c.relrowsecurity)=10
  AND has_function_privilege(current_user,'tahsili.learning_action(uuid,text,jsonb)','EXECUTE') AND has_function_privilege(current_user,'tahsili.staff_action(uuid,text,jsonb)','EXECUTE')
  AND has_function_privilege(current_user,'tahsili.account_action(uuid,text,jsonb)','EXECUTE') AND has_function_privilege(current_user,'tahsili.claim_password_reset(text)','EXECUTE')
  AND NOT has_function_privilege('public','tahsili.learning_action(uuid,text,jsonb)','EXECUTE')
  AND NOT has_function_privilege('public','tahsili.staff_action(uuid,text,jsonb)','EXECUTE')
  AND NOT has_function_privilege('public','tahsili.account_action(uuid,text,jsonb)','EXECUTE')
- AND NOT has_function_privilege('public','tahsili.claim_password_reset(text)','EXECUTE') AS ready`;
+ AND NOT has_function_privilege('public','tahsili.claim_password_reset(text)','EXECUTE') AND has_function_privilege(current_user,'tahsili.student_code_action(uuid,text,jsonb)','EXECUTE') AND has_function_privilege(current_user,'tahsili.student_session_action(text,text,text)','EXECUTE') AND NOT has_function_privilege('public','tahsili.student_code_action(uuid,text,jsonb)','EXECUTE') AND NOT has_function_privilege('public','tahsili.student_session_action(text,text,text)','EXECUTE') AS ready`;
  return rows[0]?.ready===true;
  })().catch(()=>false);}
  const ready=await pending;return send(ready?200:503,{ready});

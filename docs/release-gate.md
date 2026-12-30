@@ -84,3 +84,16 @@ This branch is a review draft. Do not merge or enable authentication before end-
 - Owner provider identity created and approved as sole local active admin; no student rows. Owner must set new production password via recovery; preview credentials not copied.
 - Four public production config variables scoped to Production; dedicated new runtime credential generated in Neon and transferred directly to Vercel Secret, no plaintext in SQL query source or source control. Restricted role LOGIN verified; live credential connection still to be verified by generic production readiness endpoint. Preview secrets untouched.
 - 121/121 local tests pass. Merge preserves main's divergent preview/index.html. Initial deployment is closed for auth until readiness verified and explicit production switch enabled. No paid service; bank remains empty; no students admitted. Authenticated visual/mobile acceptance and concurrent performance not certified.
+
+
+### Administration and student access code release gate (009)
+- Review must use the isolated Neon branch, never the production database.
+- Apply 009 and run 009_student_codes_verify.sql (all fixture rows rolled back).
+- Confirm all ten tables have RLS, runtime has EXECUTE only on intended functions and no direct credential-table access.
+- Verify real admin login, creation of class and synthetic student, one-time access code, student login, learning access, rotation, disabling, logout and cross-role denial; remove fixture if committed.
+- Compare dashboard at 360px and desktop; check all eight tiles. Bank remains empty pending user-supplied materials. Do not merge/deploy to production until these gates pass.
+
+### Controlled administration rollout (2026-12-30)
+- 132/132 local tests pass. Review database migration 009 and 010 verified; preview synthetic student login, five-subject journey and logout checked. Synthetic records removed. Production baseline 8/8 RLS tables; atomic migration 009+010 committed (17 statements), post-migration 10 RLS tables. Production transactional roster verification passed: 600 synthetic students, 15 classes, 600 codes, duplicate/cross-school and teacher scope checks; ROLLBACK succeeded. Post-rollback zero roster fixtures and zero student codes; runtime EXECUTE true, PUBLIC false.
+- At owner's explicit request, deploy administration capabilities on the existing canonical site, while maintaining the preparation-only homepage and empty bank; no real student access codes or accounts issued. This controlled administration rollout is not final student-release acceptance. Prior gate remains applicable to student opening. Admin authenticated desktop/mobile visual acceptance, physical print checks, 600 simultaneous HTTP sessions, exact Amiri font version and real educational bank content remain outstanding; do not certify them. Production readiness and unauthenticated behavior must be checked after deployment.
+- Main homepage typography previously published; its blob and preview/index.html match review. Preserve both branch histories, no force push.

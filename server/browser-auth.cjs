@@ -3,6 +3,7 @@ const {allowed,allowedHost,providerOrigin}=require('./release-policy.cjs');
 const {parseConfig,createVerifier}=require('./session-verifier.cjs');
 const {openRuntimeRepository,validateRuntimeUrl}=require('./database.cjs');
 const {createAccessGuard}=require('./access.cjs');
+const {isStudentToken,freshToken,normalizeCode,studentSession}=require('./student-code.cjs');
 const COOKIE='__Host-tahsili-session';
 const validToken=t=>typeof t==='string'&&t.length>=20&&t.length<=2048&&/^[A-Za-z0-9._~%+\-=]+$/.test(t);
 function readCookie(raw){
@@ -37,7 +38,7 @@ function provider(env,fetcher){
   };
 }
 const emailValid=e=>typeof e==='string'&&e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-function factory({env=process.env,fetcher=fetch,claimReset=async email=>{
+function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret,token)=>studentSession(env,action,secret,token),claimReset=async email=>{
   const {neon}=await import('@neondatabase/serverless');const sql=neon(validateRuntimeUrl(env.TAHSILI_RUNTIME_DATABASE_URL));
   const rows=await sql`SELECT tahsili.claim_password_reset(${email}) AS allowed`;return rows[0]?.allowed===true;
 },loadGuard=async()=>{
@@ -56,14 +57,22 @@ function factory({env=process.env,fetcher=fetch,claimReset=async email=>{
     try{
       const call=provider(env,fetcher);
       let token=readCookie(req.headers?.cookie);
-      const revoke=async t=>{if(t)await call('/sign-out',{method:'POST',token:t,body:{}});};
+      const revoke=async t=>{if(isStudentToken(t))return studentAccess('logout',t.slice(2));if(t)await call('/sign-out',{method:'POST',token:t,body:{}});};
       if(req.method==='POST'){
         if(!String(req.headers?.['content-type']||'').startsWith('application/json'))return send(415,{error:'unsupported_media_type'});
         let body=req.body;if(typeof body==='string'){if(body.length>4096)return send(400,{error:'invalid_request'});try{body=JSON.parse(body);}catch{return send(400,{error:'invalid_request'});}}
         if(body?.action==='logout'){
           res.setHeader('Set-Cookie',cookie(null));
-          if(token){const result=await call('/sign-out',{method:'POST',token,body:{}});if(!result)return send(503,{error:'logout_not_confirmed'});}
+          if(token){const result=isStudentToken(token)?await studentAccess('logout',token.slice(2)):await call('/sign-out',{method:'POST',token,body:{}});if(!result)return send(503,{error:'logout_not_confirmed'});}
           return send(200,{signedOut:true});
+        }
+        if(body?.action==='student_login'){
+          const code=normalizeCode(body.code);if(!/^[A-F0-9]{32}$/.test(code))return send(400,{error:'invalid_request'});
+          if(token)await revoke(token).catch(()=>{});
+          res.setHeader('Set-Cookie',cookie(null));const fresh=freshToken();
+          const actor=await studentAccess('login',code,fresh.slice(2));
+          if(!actor||actor.role!=='student')return send(401,{error:'unauthorized'});
+          res.setHeader('Set-Cookie',cookie(fresh));return send(200,{account:actor});
         }
         if(body?.action==='request_reset'){
           if(!emailValid(body.email))return send(400,{error:'invalid_request'});
@@ -85,6 +94,10 @@ function factory({env=process.env,fetcher=fetch,claimReset=async email=>{
         res.setHeader('Set-Cookie',cookie(null));
         const signed=await call('/sign-in/email',{method:'POST',body:{email:body.email,password:body.password,rememberMe:false}});
         token=signed?.session;if(env.VERCEL_ENV==='preview')console.info('tahsili preview sign-in issued session',validToken(token));
+      }
+      if(isStudentToken(token)){
+        const actor=await studentAccess('resolve',token.slice(2));if(!actor||actor.role!=='student'){res.setHeader('Set-Cookie',cookie(null));return send(401,{error:'unauthorized'});}
+        return send(200,{account:actor});
       }
       if(!validToken(token))return send(401,{error:'unauthorized'});
       // Fresh provider-issued JWT on every request; no JWT or session token exposed to JS.
