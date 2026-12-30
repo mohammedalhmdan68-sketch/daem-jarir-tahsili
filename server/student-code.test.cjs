@@ -1,0 +1,14 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {freshToken,isStudentToken,normalizeCode}=require('./student-code.cjs');
+const {factory}=require('./browser-auth.cjs');
+const {factory:learning}=require('./learning.cjs');
+const host='review.example.test',base='https://ep-test.neonauth.neon.tech/neondb/auth';
+const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'review/tahsili-foundation-20261230',VERCEL_URL:host,NEON_AUTH_BASE_URL:base,NEON_AUTH_JWKS_URL:base+'/.well-known/jwks.json',TAHSILI_AUTH_AUDIENCE:new URL(base).origin};
+const id='5b525226-87b1-4ef8-a100-000000000002',actor={id,role:'student',school_id:id};
+async function run(handler,method,body,token){const h={},res={setHeader:(k,v)=>h[k]=v,end:s=>res.body=JSON.parse(s)};await handler({method,body,headers:{host,origin:'https://'+host,'content-type':'application/json',cookie:token?'__Host-tahsili-session='+token:''}},res);return {status:res.statusCode,body:res.body,h};}
+test('session tokens are random 256-bit and distinct from provider tokens',()=>{const x=freshToken();assert.ok(isStudentToken(x));assert.notEqual(x,freshToken());assert.ok(!isStudentToken('x'.repeat(66)));assert.equal(normalizeCode('abcd-ef01'),'ABCDEF01');});
+test('student login validates code, issues cookie and hides credentials',async()=>{let secret;const handler=factory({env,studentAccess:async(action,code,session)=>{assert.equal(action,'login');assert.equal(code,'A'.repeat(32));assert.match(session,/^[a-f0-9]{64}$/);secret=session;return actor;}});const r=await run(handler,'POST',{action:'student_login',code:'a'.repeat(32)});assert.equal(r.status,200);assert.deepEqual(r.body,{account:actor});assert.match(r.h['Set-Cookie'],/HttpOnly; SameSite=Strict/);assert.ok(!JSON.stringify(r.body).includes(secret));assert.equal((await run(handler,'POST',{action:'student_login',code:'123'})).status,400);});
+test('student session resolve and logout do not call provider',async()=>{const handler=factory({env,fetcher:async()=>{throw Error('provider should not be called');},studentAccess:async(action)=>action==='resolve'?actor:{signedOut:true}});const token=freshToken();assert.equal((await run(handler,'GET',null,token)).status,200);assert.equal((await run(handler,'POST',{action:'logout'},token)).status,200);});
+test('student session cannot claim staff access',async()=>{const handler=learning({env,studentAccess:async()=>actor,loadLearning:async()=>async()=>({ok:true})});assert.equal((await run(handler,'POST',{action:'status'},freshToken())).status,200);assert.equal((await run(handler,'POST',{action:'staff_report'},freshToken())).status,403);});
+test('revoked student session denied',async()=>{const handler=factory({env,studentAccess:async()=>null});assert.equal((await run(handler,'GET',null,freshToken())).status,401);});

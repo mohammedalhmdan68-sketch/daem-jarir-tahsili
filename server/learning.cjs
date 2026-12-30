@@ -4,18 +4,23 @@ const {readCookie,sameOrigin,provider}=require('./browser-auth.cjs');
 const {createVerifier}=require('./session-verifier.cjs');
 const {openRuntimeRepository,validateRuntimeUrl}=require('./database.cjs');
 const {createAccessGuard}=require('./access.cjs');
+const {isStudentToken,studentSession}=require('./student-code.cjs');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const subjects=new Set(['math','physics','chemistry','biology','ecology']);
 const studentActions=new Set(['status','start','attempt','answer','finish','result']);
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
 const accountActions=new Set(['account_staff_list','account_approve','account_status','account_teacher_assign']);
+const codeActions=new Set(['student_create','student_rotate']);
 const writeActions=new Set(['staff_create_class','staff_assign']);
 function validate(body){
  if(typeof body==='string'){if(body.length>4096)return null;try{body=JSON.parse(body);}catch{return null;}}
  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','email','targetId','status'].includes(k)))return null;
- const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action))return null;
- if(!accountActions.has(action)&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
+ const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action)&&!codeActions.has(action))return null;
+ if(!accountActions.has(action)&&!codeActions.has(action)&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
  const payload={};
+ if(action==='student_create'){if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>120||typeof body.classId!=='string'||!UUID.test(body.classId))return null;Object.assign(payload,{name:body.name.trim(),classId:body.classId});}
+ if(action==='student_rotate'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
+
  if(action==='start'){if(!['diagnostic','practice','mock'].includes(body.kind))return null;payload.kind=body.kind;if(body.kind==='practice'){if(!subjects.has(body.subject))return null;payload.subject=body.subject;}}
  if(['attempt','answer','finish','result'].includes(action)){if(typeof body.attemptId!=='string'||!UUID.test(body.attemptId))return null;payload.attemptId=body.attemptId;}
  if(action==='answer'){if(!Number.isInteger(body.position)||body.position<1||body.position>60||!Number.isInteger(body.choice)||body.choice<1||body.choice>4)return null;payload.position=body.position;payload.choice=body.choice;}
@@ -30,10 +35,10 @@ function validate(body){
  return {action,payload};
 }
 function createLearningRepository(sql){return async(actor,action,payload)=>{
- const r=accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
+ const r=codeActions.has(action)?await sql`SELECT tahsili.student_code_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
  if(r.length!==1||typeof r[0].data!=='object')throw Error('Invalid response');return r[0].data;
 };}
-function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
+function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>studentSession(env,action,secret),loadGuard=async()=>{
  const jose=await import('jose');const repo=await openRuntimeRepository(env);
  return createAccessGuard({verifySession:createVerifier({env,jose}),findAccountBySubject:repo.findAccountBySubject});
 },loadLearning=async()=>createLearningRepository((await import('@neondatabase/serverless')).neon(validateRuntimeUrl(env.TAHSILI_RUNTIME_DATABASE_URL)))}={}){
@@ -50,9 +55,9 @@ function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
   const body=validate(req.body);if(!body)return send(400,{error:'invalid_request'});
   const token=readCookie(req.headers?.cookie);if(!token)return send(401,{error:'unauthorized'});
   try{
-   const jwt=await provider(env,fetcher)('/token',{token});const actor=jwt?.token?await(await guard())(jwt.token):null;
+   const jwt=isStudentToken(token)?null:await provider(env,fetcher)('/token',{token});const actor=isStudentToken(token)?await studentAccess('resolve',token.slice(2)):jwt?.token?await(await guard())(jwt.token):null;
    if(!actor||!UUID.test(actor.id))return send(401,{error:'unauthorized'});
-   if(accountActions.has(body.action)?!(body.action==='account_staff_list'||body.action==='account_teacher_assign'||body.action==='account_approve'&&body.payload.role!=='student'?actor.role==='admin':['admin','deputy'].includes(actor.role)):staffActions.has(body.action)?!(writeActions.has(body.action)?['admin','deputy']:['admin','deputy','teacher']).includes(actor.role):actor.role!=='student')return send(403,{error:'forbidden'});
+   if(codeActions.has(body.action)?!['admin','deputy'].includes(actor.role):accountActions.has(body.action)?!(body.action==='account_staff_list'||body.action==='account_teacher_assign'||body.action==='account_approve'&&body.payload.role!=='student'?actor.role==='admin':['admin','deputy'].includes(actor.role)):staffActions.has(body.action)?!(writeActions.has(body.action)?['admin','deputy']:['admin','deputy','teacher']).includes(actor.role):actor.role!=='student')return send(403,{error:'forbidden'});
    const result=await(await learning())(actor.id,body.action,body.payload);
    const status=result.error?({forbidden:403,not_found:404,invalid_request:400}[result.error]||409):200;
    return send(status,result);

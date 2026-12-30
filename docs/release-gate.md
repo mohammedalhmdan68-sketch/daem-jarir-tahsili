@@ -84,3 +84,11 @@ This branch is a review draft. Do not merge or enable authentication before end-
 - Owner provider identity created and approved as sole local active admin; no student rows. Owner must set new production password via recovery; preview credentials not copied.
 - Four public production config variables scoped to Production; dedicated new runtime credential generated in Neon and transferred directly to Vercel Secret, no plaintext in SQL query source or source control. Restricted role LOGIN verified; live credential connection still to be verified by generic production readiness endpoint. Preview secrets untouched.
 - 121/121 local tests pass. Merge preserves main's divergent preview/index.html. Initial deployment is closed for auth until readiness verified and explicit production switch enabled. No paid service; bank remains empty; no students admitted. Authenticated visual/mobile acceptance and concurrent performance not certified.
+
+
+### Administration and student access code release gate (009)
+- Review must use the isolated Neon branch, never the production database.
+- Apply 009 and run 009_student_codes_verify.sql (all fixture rows rolled back).
+- Confirm all ten tables have RLS, runtime has EXECUTE only on intended functions and no direct credential-table access.
+- Verify real admin login, creation of class and synthetic student, one-time access code, student login, learning access, rotation, disabling, logout and cross-role denial; remove fixture if committed.
+- Compare dashboard at 360px and desktop; check all eight tiles. Bank remains empty pending user-supplied materials. Do not merge/deploy to production until these gates pass.
