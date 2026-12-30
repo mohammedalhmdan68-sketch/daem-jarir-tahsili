@@ -21,13 +21,29 @@ const studentActions=new Set(['status','start','attempt','answer','finish','resu
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
 const accountActions=new Set(['account_staff_list','account_approve','account_status','account_teacher_assign','staff_provision']);
 const codeActions=new Set(['student_create','student_rotate','student_batch_create']);
-const writeActions=new Set(['staff_create_class','staff_assign']);
+const contentActions=new Set(['student_rename','bank_list','bank_create']);
+const isStaff=role=>['admin','deputy','teacher'].includes(role);
+function canAct(role,action,payload={}){
+ if(accountActions.has(action)){if(['staff_provision','account_staff_list','account_teacher_assign'].includes(action))return role==='admin';if(action==='account_approve')return role==='admin'||(isStaff(role)&&payload.role==='student');return isStaff(role);}
+ if(codeActions.has(action)||staffActions.has(action)||contentActions.has(action))return isStaff(role);
+ return studentActions.has(action)&&role==='student';
+}
 function validate(body){
- if(typeof body==='string'){if(body.length>16384)return null;try{body=JSON.parse(body);}catch{return null;}}
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','names','email','targetId','status','jobTitle','schoolWide'].includes(k)))return null;
- const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action)&&!codeActions.has(action))return null;
- if(!accountActions.has(action)&&!codeActions.has(action)&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
+ if(typeof body==='string'){if(body.length>65000)return null;try{body=JSON.parse(body);}catch{return null;}}
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','names','email','targetId','status','jobTitle','schoolWide','skill','prompt','options','correct','explanation'].includes(k)))return null;
+ const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action)&&!codeActions.has(action)&&!contentActions.has(action))return null;
+ if(!accountActions.has(action)&&!codeActions.has(action)&&action!=='student_rename'&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
  const payload={};
+ if(contentActions.has(action)){
+  const allowedKeys=action==='student_rename'?['action','studentId','name']:action==='bank_list'?['action','subject','offset']:['action','subject','skill','prompt','options','correct','explanation'];
+  if(Object.keys(body).some(k=>!allowedKeys.includes(k)))return null;
+  if(action==='student_rename'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId)||typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>120)return null;return {action,payload:{studentId:body.studentId,name:body.name.trim()}};}
+  if(action==='bank_list'){if(body.subject!==undefined&&!subjects.has(body.subject)||body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999))return null;return {action,payload:{...(body.subject?{subject:body.subject}:{}),offset:body.offset??0}};}
+  const validText=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max;
+  if(!subjects.has(body.subject)||!validText(body.skill,150)||!validText(body.prompt,10000)||!validText(body.explanation,10000)||!Array.isArray(body.options)||body.options.length!==4||body.options.some(v=>!validText(v,2000))||new Set(body.options.map(v=>v.trim().toLowerCase())).size!==4||!Number.isInteger(body.correct)||body.correct<1||body.correct>4)return null;
+  return {action,payload:{subject:body.subject,skill:body.skill.trim(),prompt:body.prompt.trim(),explanation:body.explanation.trim(),options:body.options.map(v=>v.trim()),correct:body.correct}};
+ }
+ if(['skill','prompt','options','correct','explanation'].some(k=>Object.hasOwn(body,k)))return null;
  if(Object.hasOwn(body,'schoolWide')&&action!=='staff_provision')return null;
  if(Object.hasOwn(body,'jobTitle')&&((action!=='staff_provision'&&(action!=='account_approve'||body.role!=='teacher'))||typeof body.jobTitle!=='string'||body.jobTitle.trim().length>100))return null;
  if(Object.hasOwn(body,'jobTitle')&&body.jobTitle.trim())payload.jobTitle=body.jobTitle.trim();
@@ -55,7 +71,7 @@ function validate(body){
  return {action,payload};
 }
 function createLearningRepository(sql){return async(actor,action,payload)=>{
- const r=action==='staff_provision_prepare'||action==='staff_provision_complete'?await sql`SELECT tahsili.staff_provision_action(${actor}::uuid,${action==='staff_provision_prepare'?'prepare':'complete'},${JSON.stringify(payload)}::jsonb) AS data`:codeActions.has(action)?await sql`SELECT tahsili.student_code_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
+ const r=contentActions.has(action)?await sql`SELECT tahsili.staff_content_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='staff_provision_prepare'||action==='staff_provision_complete'?await sql`SELECT tahsili.staff_provision_action(${actor}::uuid,${action==='staff_provision_prepare'?'prepare':'complete'},${JSON.stringify(payload)}::jsonb) AS data`:codeActions.has(action)?await sql`SELECT tahsili.student_code_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
  if(r.length!==1||typeof r[0].data!=='object')throw Error('Invalid response');return r[0].data;
 };}
 function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>studentSession(env,action,secret),loadGuard=async()=>{
@@ -78,7 +94,7 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>s
    const jwt=isStudentToken(token)?null:await provider(env,fetcher)('/token',{token});const actor=isStudentToken(token)?await studentAccess('resolve',token.slice(2)):jwt?.token?await(await guard())(jwt.token):null;
    if(!actor||!UUID.test(actor.id))return send(401,{error:'unauthorized'});
    if(body.action==='staff_provision'&&actor.role!=='admin')return send(403,{error:'forbidden'});
-   if(codeActions.has(body.action)?!['admin','deputy'].includes(actor.role):accountActions.has(body.action)?!(body.action==='account_staff_list'||body.action==='account_teacher_assign'||body.action==='account_approve'&&body.payload.role!=='student'?actor.role==='admin':['admin','deputy'].includes(actor.role)):staffActions.has(body.action)?!(writeActions.has(body.action)?['admin','deputy']:['admin','deputy','teacher']).includes(actor.role):actor.role!=='student')return send(403,{error:'forbidden'});
+   if(!canAct(actor.role,body.action,body.payload))return send(403,{error:'forbidden'});
    const run=await learning();
    let result;
    if(body.action==='staff_provision'){
@@ -99,5 +115,5 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>s
   }catch{return send(503,{error:'service_unavailable'});}
  };
 }
-module.exports={factory,validate,createLearningRepository,createStaffIdentity};
+module.exports={factory,validate,createLearningRepository,createStaffIdentity,canAct};
 

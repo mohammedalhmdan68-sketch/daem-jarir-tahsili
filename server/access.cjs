@@ -7,12 +7,13 @@ function authorize(actor, action, {target=null, sharedClass=false} = {}) {
   if (!valid(actor)) return false;
   switch(action) {
     case 'profile:read':
-      return sameSchool(actor,target) && (actor.id===target.id || ((actor.role==='admin'||actor.role==='deputy') && target.role==='student') || (actor.role==='teacher' && target.role==='student' && sharedClass===true));
+      return sameSchool(actor,target) && (actor.id===target.id || ((actor.role==='admin'||actor.role==='deputy'||actor.role==='teacher') && target.role==='student') || (actor.role==='teacher' && target.role==='student' && sharedClass===true));
     case 'student:manage':
-      return sameSchool(actor,target) && target.role==='student' && (actor.role==='admin'||actor.role==='deputy');
+      return sameSchool(actor,target) && target.role==='student' && (actor.role==='admin'||actor.role==='deputy'||actor.role==='teacher');
     case 'report:read':
-      return sameSchool(actor,target) && target.role==='student' && (actor.id===target.id || actor.role==='admin' || actor.role==='deputy' || (actor.role==='teacher' && sharedClass===true));
+      return sameSchool(actor,target) && target.role==='student' && (actor.id===target.id || actor.role==='admin' || actor.role==='deputy' || actor.role==='teacher');
     case 'bank:manage':
+      return ['admin','deputy','teacher'].includes(actor.role) && sameSchool(actor,target);
     case 'role:assign':
     case 'security:manage':
       return actor.role==='admin' && sameSchool(actor,target);
@@ -37,3 +38,4 @@ function createAccessGuard({verifySession, findAccountBySubject}) {
   };
 }
 module.exports={authorize,createAccessGuard};
+

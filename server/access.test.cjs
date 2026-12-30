@@ -14,9 +14,9 @@ const cases=[
 ['deputy cannot grant roles',deputy,'role:assign',student,false,false],
 ['deputy cannot manage security',deputy,'security:manage',student,false,false],
 ['teacher assigned report',teacher,'report:read',student,true,true],
-['teacher unassigned report',teacher,'report:read',student,false,false],
+['teacher school-wide report',teacher,'report:read',student,false,true],
 ['teacher other school',teacher,'report:read',other,true,false],
-['teacher cannot manage bank',teacher,'bank:manage',student,true,false],
+['teacher can manage bank',teacher,'bank:manage',student,true,true],
 ['admin own school bank',admin,'bank:manage',student,false,true],
 ['admin other school bank',admin,'bank:manage',other,false,false],
 ['student cannot manage bank',student,'bank:manage',student,false,false],
@@ -28,7 +28,7 @@ const cases=[
 ['unknown action denied',admin,'anything',student,true,false],
 ['missing actor denied',null,'report:read',student,false,false],
 ['missing target denied',admin,'bank:manage',null,false,false],
-['teacher cannot manage students',teacher,'student:manage',student,true,false],
+['teacher can manage students',teacher,'student:manage',student,true,true],
 ];
 for(const [name,actor,action,target,sharedClass,want] of cases)test(name,()=>assert.equal(authorize(actor,action,{target,sharedClass}),want));
 const account={...student,auth_subject:'subject-A'};
