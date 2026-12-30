@@ -1,5 +1,5 @@
 'use strict';
-const {allowed}=require('./preview-check.cjs');
+const {allowed,allowedHost,providerOrigin}=require('./release-policy.cjs');
 const {parseConfig,createVerifier}=require('./session-verifier.cjs');
 const {openRuntimeRepository,validateRuntimeUrl}=require('./database.cjs');
 const {createAccessGuard}=require('./access.cjs');
@@ -14,7 +14,7 @@ function readCookie(raw){
 function cookie(token){return COOKIE+'='+(token||'')+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?3600:0);}
 function sameOrigin(req,env){
   const host=req.headers?.host;
-  return typeof host==='string'&&[env.VERCEL_URL,env.VERCEL_BRANCH_URL].includes(host)&&req.headers?.origin==='https://'+host;
+  return allowedHost(host,env)&&req.headers?.origin==='https://'+host;
 }
 function encodeProviderSession(headers){
   const cookies=headers?.getSetCookie?.()||[];
@@ -29,11 +29,11 @@ function decodeProviderSession(token){
 function provider(env,fetcher){
   parseConfig(env);const base=env.NEON_AUTH_BASE_URL;
   return async (path,{method='GET',token,body}={})=>{
-    const headers={Accept:'application/json',Origin:'https://'+env.VERCEL_URL};
+    const headers={Accept:'application/json',Origin:providerOrigin(env)};
     if(token){const pair=decodeProviderSession(token);if(!pair)return null;headers.Cookie=pair;}
     if(body){headers['Content-Type']='application/json';}
     const r=await fetcher(base+path,{method,headers,body:body?JSON.stringify(body):undefined,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});
-    if(!r.ok){console.info('tahsili preview provider',path,r.status);return null;}const json=await r.json();if(path==='/sign-in/email')return {session:encodeProviderSession(r.headers)};return json;
+    if(!r.ok){if(env.VERCEL_ENV==='preview')console.info('tahsili preview provider',path,r.status);return null;}const json=await r.json();if(path==='/sign-in/email')return {session:encodeProviderSession(r.headers)};return json;
   };
 }
 const emailValid=e=>typeof e==='string'&&e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -49,7 +49,8 @@ function factory({env=process.env,fetcher=fetch,claimReset=async email=>{
   return async(req,res)=>{
     res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');
     const send=(status,body)=>{res.statusCode=status;res.end(JSON.stringify(body));};
-    if(!allowed(env))return send(404,{error:'not_found'}); // exact isolated review only
+    if(!allowed(env))return send(404,{error:'not_found'});
+    if(!allowedHost(req.headers?.host,env))return send(403,{error:'forbidden'});
     if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return send(405,{error:'method_not_allowed'});}
     if(req.method==='POST'&&!sameOrigin(req,env))return send(403,{error:'forbidden'});
     try{
@@ -83,12 +84,12 @@ function factory({env=process.env,fetcher=fetch,claimReset=async email=>{
         if(token)await revoke(token).catch(()=>{});
         res.setHeader('Set-Cookie',cookie(null));
         const signed=await call('/sign-in/email',{method:'POST',body:{email:body.email,password:body.password,rememberMe:false}});
-        token=signed?.session;console.info('tahsili preview sign-in issued session',validToken(token));
+        token=signed?.session;if(env.VERCEL_ENV==='preview')console.info('tahsili preview sign-in issued session',validToken(token));
       }
       if(!validToken(token))return send(401,{error:'unauthorized'});
       // Fresh provider-issued JWT on every request; no JWT or session token exposed to JS.
       const jwt=await call('/token',{token});
-      const actor=jwt?.token?await (await guard())(jwt.token):null;console.info('tahsili preview jwt and account',!!jwt?.token,!!actor);
+      const actor=jwt?.token?await (await guard())(jwt.token):null;if(env.VERCEL_ENV==='preview')console.info('tahsili preview jwt and account',!!jwt?.token,!!actor);
       if(!actor){
         res.setHeader('Set-Cookie',cookie(null));
         if(req.method==='POST')await revoke(token).catch(()=>{});

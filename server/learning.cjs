@@ -1,5 +1,5 @@
 'use strict';
-const {allowed}=require('./preview-check.cjs');
+const {allowed}=require('./release-policy.cjs');
 const {readCookie,sameOrigin,provider}=require('./browser-auth.cjs');
 const {createVerifier}=require('./session-verifier.cjs');
 const {openRuntimeRepository,validateRuntimeUrl}=require('./database.cjs');
