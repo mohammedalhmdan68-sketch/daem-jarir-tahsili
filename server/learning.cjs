@@ -20,7 +20,7 @@ const subjects=new Set(['math','physics','chemistry','biology','ecology']);
 const studentActions=new Set(['status','start','attempt','answer','finish','result']);
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
 const accountActions=new Set(['account_staff_list','account_approve','account_status','account_teacher_assign','staff_provision']);
-const codeActions=new Set(['student_create','student_rotate','student_batch_create']);
+const codeActions=new Set(['student_create','student_rotate','student_batch_create','student_code_view','student_codes_view_class']);
 const contentActions=new Set(['student_rename','bank_list','bank_create']);
 const isStaff=role=>['admin','deputy','teacher'].includes(role);
 function canAct(role,action,payload={}){
@@ -51,7 +51,8 @@ function validate(body){
  if(action!=='student_batch_create'&&Object.hasOwn(body,'names'))return null;
 
  if(action==='student_create'){if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>120||typeof body.classId!=='string'||!UUID.test(body.classId))return null;Object.assign(payload,{name:body.name.trim(),classId:body.classId});}
- if(action==='student_rotate'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
+ if(action==='student_codes_view_class'){if(typeof body.classId!=='string'||!UUID.test(body.classId))return null;payload.classId=body.classId;}
+ if(action==='student_rotate'||action==='student_code_view'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
 
  if(action==='start'){if(!['diagnostic','practice','mock'].includes(body.kind))return null;payload.kind=body.kind;if(body.kind==='practice'){if(!subjects.has(body.subject))return null;payload.subject=body.subject;}}
  if(['attempt','answer','finish','result'].includes(action)){if(typeof body.attemptId!=='string'||!UUID.test(body.attemptId))return null;payload.attemptId=body.attemptId;}

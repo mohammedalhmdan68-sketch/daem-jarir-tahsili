@@ -68,7 +68,7 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret,tok
         }
         if(body?.action==='student_login'){
           const code=normalizeCode(body.code),name=typeof body.name==='string'&&body.name.length<=120?body.name.trim().replace(/\s+/gu,' '):'',grade=body.grade,classCode=body.classCode;
-          if(!/^[A-F0-9]{32}$/.test(code)||name.length<5||name.split(' ').length<3||!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(name)||grade!==3||typeof classCode!=='string'||!/^3\/[1-6]$/.test(classCode))return send(400,{error:'invalid_request'});
+          if(!/^\d{4}$/.test(code)||name.length<5||name.split(' ').length<3||!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(name)||grade!==3||typeof classCode!=='string'||!/^3\/[1-6]$/.test(classCode))return send(400,{error:'invalid_request'});
           if(token)await revoke(token).catch(()=>{});
           res.setHeader('Set-Cookie',cookie(null));const fresh=freshToken();
           const actor=await studentAccess('login_identity',JSON.stringify({code,name,grade,classCode}),fresh.slice(2));
@@ -115,5 +115,6 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret,tok
   };
 }
 module.exports={factory,readCookie,sameOrigin,cookie,provider,encodeProviderSession,decodeProviderSession};
+
 
 
