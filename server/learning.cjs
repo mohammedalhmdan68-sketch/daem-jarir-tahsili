@@ -14,10 +14,12 @@ const codeActions=new Set(['student_create','student_rotate','student_batch_crea
 const writeActions=new Set(['staff_create_class','staff_assign']);
 function validate(body){
  if(typeof body==='string'){if(body.length>16384)return null;try{body=JSON.parse(body);}catch{return null;}}
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','names','email','targetId','status'].includes(k)))return null;
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','names','email','targetId','status','jobTitle'].includes(k)))return null;
  const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action)&&!codeActions.has(action))return null;
  if(!accountActions.has(action)&&!codeActions.has(action)&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
  const payload={};
+ if(Object.hasOwn(body,'jobTitle')&&(action!=='account_approve'||body.role!=='teacher'||typeof body.jobTitle!=='string'||body.jobTitle.trim().length>100))return null;
+ if(Object.hasOwn(body,'jobTitle')&&body.jobTitle.trim())payload.jobTitle=body.jobTitle.trim();
  if(action==='student_batch_create'){if(!Array.isArray(body.names)||body.names.length<1||body.names.length>40||body.names.some(n=>typeof n!=='string'||!n.trim()||n.trim().length>120)||typeof body.classId!=='string'||!UUID.test(body.classId))return null;Object.assign(payload,{names:body.names.map(n=>n.trim()),classId:body.classId});}
  if(action!=='student_batch_create'&&Object.hasOwn(body,'names'))return null;
 
