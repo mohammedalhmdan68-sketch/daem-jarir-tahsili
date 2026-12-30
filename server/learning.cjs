@@ -8,11 +8,13 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const subjects=new Set(['math','physics','chemistry','biology']);
 const studentActions=new Set(['status','start','attempt','answer','finish','result']);
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
+const accountActions=new Set(['account_staff_list','account_approve','account_status','account_teacher_assign']);
 const writeActions=new Set(['staff_create_class','staff_assign']);
 function validate(body){
  if(typeof body==='string'){if(body.length>4096)return null;try{body=JSON.parse(body);}catch{return null;}}
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year'].includes(k)))return null;
- const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action))return null;
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','email','targetId','status'].includes(k)))return null;
+ const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action))return null;
+ if(!accountActions.has(action)&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
  const payload={};
  if(action==='start'){if(!['diagnostic','practice','mock'].includes(body.kind))return null;payload.kind=body.kind;if(body.kind==='practice'){if(!subjects.has(body.subject))return null;payload.subject=body.subject;}}
  if(['attempt','answer','finish','result'].includes(action)){if(typeof body.attemptId!=='string'||!UUID.test(body.attemptId))return null;payload.attemptId=body.attemptId;}
@@ -21,10 +23,14 @@ function validate(body){
  if(action==='staff_student'||action==='staff_assign'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
  if(action==='staff_assign'){if(typeof body.classId!=='string'||!UUID.test(body.classId))return null;payload.classId=body.classId;}
  if(action==='staff_create_class'){if(!Number.isInteger(body.grade)||body.grade<1||body.grade>3||typeof body.code!=='string'||!body.code.trim()||body.code.trim().length>40||typeof body.year!=='string'||!/^\d{4}(-\d{4})?$/.test(body.year))return null;Object.assign(payload,{grade:body.grade,code:body.code.trim(),year:body.year});}
+ if(action==='account_approve'){if(!['student','teacher','deputy'].includes(body.role)||typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>120||typeof body.email!=='string'||body.email.length>254||!/^([^\s@]+)@([^\s@]+)\.([^\s@]+)$/.test(body.email))return null;Object.assign(payload,{role:body.role,name:body.name.trim(),email:body.email.toLowerCase()});}
+ if(action==='account_status'||action==='account_teacher_assign'){if(typeof body.targetId!=='string'||!UUID.test(body.targetId))return null;payload.targetId=body.targetId;}
+ if(action==='account_status'){if(!['active','disabled'].includes(body.status))return null;payload.status=body.status;}
+ if(action==='account_teacher_assign'){if(typeof body.classId!=='string'||!UUID.test(body.classId))return null;payload.classId=body.classId;}
  return {action,payload};
 }
 function createLearningRepository(sql){return async(actor,action,payload)=>{
- const r=staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
+ const r=accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
  if(r.length!==1||typeof r[0].data!=='object')throw Error('Invalid response');return r[0].data;
 };}
 function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
@@ -46,7 +52,7 @@ function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
   try{
    const jwt=await provider(env,fetcher)('/token',{token});const actor=jwt?.token?await(await guard())(jwt.token):null;
    if(!actor||!UUID.test(actor.id))return send(401,{error:'unauthorized'});
-   if(staffActions.has(body.action)?!(writeActions.has(body.action)?['admin','deputy']:['admin','deputy','teacher']).includes(actor.role):actor.role!=='student')return send(403,{error:'forbidden'});
+   if(accountActions.has(body.action)?!(body.action==='account_staff_list'||body.action==='account_teacher_assign'||body.action==='account_approve'&&body.payload.role!=='student'?actor.role==='admin':['admin','deputy'].includes(actor.role)):staffActions.has(body.action)?!(writeActions.has(body.action)?['admin','deputy']:['admin','deputy','teacher']).includes(actor.role):actor.role!=='student')return send(403,{error:'forbidden'});
    const result=await(await learning())(actor.id,body.action,body.payload);
    const status=result.error?({forbidden:403,not_found:404,invalid_request:400}[result.error]||409):200;
    return send(status,result);
