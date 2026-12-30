@@ -1,0 +1,73 @@
+'use strict';
+const {allowed}=require('./preview-check.cjs');
+const {parseConfig,createVerifier}=require('./session-verifier.cjs');
+const {openRuntimeRepository}=require('./database.cjs');
+const {createAccessGuard}=require('./access.cjs');
+const COOKIE='__Host-tahsili-session';
+const validToken=t=>typeof t==='string'&&t.length>=20&&t.length<=2048&&/^[A-Za-z0-9._~%+\-=]+$/.test(t);
+function readCookie(raw){
+  if(typeof raw!=='string'||raw.length>8192)return null;
+  const matches=raw.split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));
+  if(matches.length!==1)return null;
+  const t=matches[0].slice(COOKIE.length+1);return validToken(t)?t:null;
+}
+function cookie(token){return COOKIE+'='+(token||'')+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?3600:0);}
+function sameOrigin(req,env){
+  const host=req.headers?.host;
+  return typeof host==='string'&&[env.VERCEL_URL,env.VERCEL_BRANCH_URL].includes(host)&&req.headers?.origin==='https://'+host;
+}
+function provider(env,fetcher){
+  parseConfig(env);const base=env.NEON_AUTH_BASE_URL;
+  return async (path,{method='GET',token,body}={})=>{
+    const headers={Accept:'application/json',Origin:new URL(base).origin};
+    if(token)headers.Authorization='Bearer '+token;
+    if(body){headers['Content-Type']='application/json';}
+    const r=await fetcher(base+path,{method,headers,body:body?JSON.stringify(body):undefined,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});
+    if(!r.ok)return null;return r.json();
+  };
+}
+function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
+  const jose=await import('jose');const repo=await openRuntimeRepository(env);
+  return createAccessGuard({verifySession:createVerifier({env,jose}),findAccountBySubject:repo.findAccountBySubject});
+}}={}){
+  let guardPromise;
+  const guard=()=>guardPromise??=(loadGuard().catch(e=>{guardPromise=undefined;throw e;}));
+  return async(req,res)=>{
+    res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');
+    const send=(status,body)=>{res.statusCode=status;res.end(JSON.stringify(body));};
+    if(!allowed(env))return send(404,{error:'not_found'}); // exact isolated review only
+    if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return send(405,{error:'method_not_allowed'});}
+    if(req.method==='POST'&&!sameOrigin(req,env))return send(403,{error:'forbidden'});
+    try{
+      const call=provider(env,fetcher);
+      let token=readCookie(req.headers?.cookie);
+      const revoke=async t=>{if(t)await call('/sign-out',{method:'POST',token:t,body:{}});};
+      if(req.method==='POST'){
+        if(!String(req.headers?.['content-type']||'').startsWith('application/json'))return send(415,{error:'unsupported_media_type'});
+        let body=req.body;if(typeof body==='string'&&body.length<=4096)body=JSON.parse(body);
+        if(body?.action==='logout'){
+          res.setHeader('Set-Cookie',cookie(null));
+          if(token){const result=await call('/sign-out',{method:'POST',token,body:{}});if(!result)return send(503,{error:'logout_not_confirmed'});}
+          return send(200,{signedOut:true});
+        }
+        if(body?.action!=='login'||typeof body.email!=='string'||!/^tahsili-qa-[0-9]+@example\.invalid$/.test(body.email)||typeof body.password!=='string'||body.password.length<8||body.password.length>256)return send(400,{error:'invalid_request'});
+        if(token)await revoke(token).catch(()=>{});
+        res.setHeader('Set-Cookie',cookie(null));
+        const signed=await call('/sign-in/email',{method:'POST',body:{email:body.email,password:body.password,rememberMe:false}});
+        token=signed?.token;
+      }
+      if(!validToken(token))return send(401,{error:'unauthorized'});
+      // Fresh provider-issued JWT on every request; no JWT or session token exposed to JS.
+      const jwt=await call('/token',{token});
+      const actor=jwt?.token?await (await guard())(jwt.token):null;
+      if(!actor){
+        res.setHeader('Set-Cookie',cookie(null));
+        if(req.method==='POST')await revoke(token).catch(()=>{});
+        return send(401,{error:'unauthorized'});
+      }
+      if(req.method==='POST')res.setHeader('Set-Cookie',cookie(token));
+      return send(200,{account:{id:actor.id,school_id:actor.school_id,role:actor.role}});
+    }catch{return send(503,{error:'service_unavailable'});}
+  };
+}
+module.exports={factory,readCookie,sameOrigin,cookie,provider};
