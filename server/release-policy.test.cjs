@@ -1,0 +1,7 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {allowed,allowedHost,providerOrigin}=require('./release-policy.cjs');
+const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main',TAHSILI_ENABLE_PRODUCTION:'true',TAHSILI_PRODUCTION_HOST:'daem-jarir-tahsili.vercel.app',VERCEL_URL:'temporary.vercel.app'};
+test('production requires explicit enablement, canonical host and main branch',()=>{assert.equal(allowed(env),true);for(const patch of [{TAHSILI_ENABLE_PRODUCTION:'false'},{TAHSILI_PRODUCTION_HOST:undefined},{TAHSILI_PRODUCTION_HOST:'https://example.com'},{VERCEL_GIT_COMMIT_REF:'review/tahsili-foundation-20261230'},{VERCEL_ENV:'development'}])assert.equal(allowed({...env,...patch}),false);});
+test('canonical production host only and fixed provider origin',()=>{assert.equal(allowedHost(env.TAHSILI_PRODUCTION_HOST,env),true);assert.equal(allowedHost(env.VERCEL_URL,env),false);assert.equal(allowedHost('evil.test',env),false);assert.equal(providerOrigin(env),'https://'+env.TAHSILI_PRODUCTION_HOST);});
+test('only exact preview branch accepts preview host',()=>{const review={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'review/tahsili-foundation-20261230',VERCEL_URL:'preview.vercel.app'};assert.equal(allowedHost('preview.vercel.app',review),true);assert.equal(allowedHost('preview.vercel.app',{...review,VERCEL_GIT_COMMIT_REF:'other'}),false);});

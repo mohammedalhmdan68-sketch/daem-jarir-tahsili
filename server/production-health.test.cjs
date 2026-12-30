@@ -1,0 +1,8 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{factory}=require('./production-health.cjs');
+const base='https://ep-test.neon.tech/neondb/auth',host='daem-jarir-tahsili.vercel.app';
+const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main',TAHSILI_PRODUCTION_HOST:host,NEON_AUTH_BASE_URL:base,NEON_AUTH_JWKS_URL:base+'/.well-known/jwks.json',TAHSILI_AUTH_AUDIENCE:new URL(base).origin,TAHSILI_RUNTIME_DATABASE_URL:'postgresql://tahsili_runtime:mock@ep-test.neon.tech/neondb?sslmode=require'};
+async function call({patch={},method='GET',requestHost=host,ready=true}={}){const res={setHeader(){},end(s){this.body=JSON.parse(s)}};const openSql=async()=>async(str)=>{let s=str.join('');if(s.includes('expected_role'))return [{expected_role:true,lookup_granted:true,tables_restricted:true,non_admin:true}];if(s.includes('AS matches'))return [{matches:0}];if(s.includes('SELECT 1 FROM tahsili.accounts'))throw Object.assign(Error('denied'),{code:'42501'});return [{ready}];};await factory({env:{...env,...patch},openSql,fetcher:async()=>({ok:true,json:async()=>({keys:[{kty:'OKP',crv:'Ed25519',x:'mock',kid:'test'}]})})})({method,headers:{host:requestHost}},res);return [res.statusCode,res.body];}
+test('production health generic readiness',async()=>assert.deepEqual(await call(),[200,{ready:true}]));
+test('missing database grants fail closed',async()=>assert.deepEqual(await call({ready:false}),[503,{ready:false}]));
+test('preview, wrong host and POST rejected',async()=>{assert.equal((await call({patch:{VERCEL_ENV:'preview'}}))[0],404);assert.equal((await call({requestHost:'other.vercel.app'}))[0],404);assert.equal((await call({method:'POST'}))[0],405);});
