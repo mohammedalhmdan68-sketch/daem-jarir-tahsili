@@ -102,23 +102,24 @@ async function studentDetail(studentId,g){if(!pendingCodeGuard())return;const r=
 
 let staffView='summary',staffStats=null,staffActor=null;
 const adminCards=[
- ['students','إدارة الطلاب','الطلاب والفصول ورموز الدخول','users','teal'],
- ['accounts','إدارة المعلمين','المعلمون والصلاحيات','teacher','violet'],
- ['reports','التقارير والتحليلات','التقارير الشاملة والفردية','chart','blue'],
+ ['students','إدارة الطلاب','الفصول ورموز الدخول','users','teal'],
+ ['accounts','إدارة المعلمين','الحسابات والصلاحيات','teacher','violet'],
+ ['reports','التقارير والتحليلات','شاملة وفردية','chart','blue'],
  ['performance','مؤشرات الأداء','الإنجاز والإتقان','trend','gold'],
- ['bank','بنك الأسئلة','المواد الخمس والأسئلة المعتمدة','book','gold'],
+ ['bank','بنك الأسئلة','المواد الخمس','book','gold'],
  ['information','إدارة المعلومات','الصفوف والفصول','building','blue'],
- ['tests','إدارة الاختبارات','جاهزية التشخيص والمحاكاة','clipboard','blue'],
- ['mentor','مرشد التحصيلي','التوصيات والتدريب الموجّه','compass','teal']
+ ['tests','إدارة الاختبارات','التشخيص والمحاكاة','clipboard','blue'],
+ ['mentor','مرشد التحصيلي','التوجيه والتوصيات','compass','teal']
 ];
 const paths={building:'M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M9 10h.01M15 10h.01M9 13h.01M15 13h.01',book:'M12 6c-3-3-7-3-9-2v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-2-1-6-1-9 2v15',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-4M16 3a4 4 0 0 1 0 8',teacher:'M3 3h18v13H11M7 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 22v-4a5 5 0 0 1 10 0v4M15 7h3M15 10h3',clipboard:'M9 4H5v17h14V4h-4M9 2h6v5H9zM8 12h8M8 16h5',compass:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M16 8l-3 5-5 3 3-5z',chart:'M3 3v18h18M7 17v-5M12 17V8M17 17V5',trend:'M3 18l6-6 4 4 8-10M15 6h6v6'};
 function lineIcon(key){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(k,v);p.setAttribute('d',paths[key]);svg.append(p);return svg;}
 function tile(item){const [view,title,detail,icon,color]=item,b=btn('',()=>setStaffView(view));b.className='admin-tile '+color;const i=el('span');i.className='tile-icon';i.append(lineIcon(icon));const label=el('span');label.className='tile-label';label.append(el('strong',title),el('small',detail));const arrow=el('span','‹');arrow.className='tile-arrow';arrow.setAttribute('aria-hidden','true');b.append(i,label,arrow);return b;}
+function dashboardMetric(label,value,icon){const a=metric(label,value),i=el('span');i.className='metric-icon';i.append(lineIcon(icon));a.prepend(i);return a;}
 function renderStaffSummary(){if(!staffStats)return;const r=staffStats,box=$('staff-content'),grid=sectionGrid('report-grid dashboard-metrics');
  const bank=Object.fromEntries((r.bank||[]).map(x=>[x.subject,Number(x.available??x.approved??0)])),sum=Object.values(bank).reduce((a,b)=>a+b,0),ready=Object.keys(names).every(k=>(bank[k]||0)>=12);
  box.classList.toggle('dashboard-home',staffView==='summary');
  if(staffView==='summary'){
- grid.append(metric('طلاب المدرسة',r.students),metric('الفصول الدراسية',r.classes),metric('الأسئلة المعتمدة',sum),metric('أكملوا التشخيص',r.diagnosed));
+ grid.append(dashboardMetric('طلاب المدرسة',r.students,'users'),dashboardMetric('الفصول الدراسية',r.classes,'building'),dashboardMetric('الأسئلة المعتمدة',sum,'book'),dashboardMetric('أكملوا التشخيص',r.diagnosed,'clipboard'));
  const cards=sectionGrid('admin-tiles');for(const c of adminCards)if(c[0]!=='accounts'||staffActor?.role==='admin')cards.append(tile(c));
  
  box.replaceChildren(grid,adminTitle('إدارة المنصة'),cards);return;
