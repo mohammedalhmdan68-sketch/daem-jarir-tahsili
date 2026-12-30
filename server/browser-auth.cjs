@@ -67,11 +67,11 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret,tok
           return send(200,{signedOut:true});
         }
         if(body?.action==='student_login'){
-          const code=normalizeCode(body.code),name=typeof body.name==='string'&&body.name.length<=120?body.name.trim().replace(/\s+/gu,' '):'',grade=body.grade;
-          if(!/^[A-F0-9]{32}$/.test(code)||name.length<5||name.split(' ').length<3||!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(name)||!Number.isInteger(grade)||grade<1||grade>3)return send(400,{error:'invalid_request'});
+          const code=normalizeCode(body.code),name=typeof body.name==='string'&&body.name.length<=120?body.name.trim().replace(/\s+/gu,' '):'',grade=body.grade,classCode=body.classCode;
+          if(!/^[A-F0-9]{32}$/.test(code)||name.length<5||name.split(' ').length<3||!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(name)||grade!==3||typeof classCode!=='string'||!/^3\/[1-6]$/.test(classCode))return send(400,{error:'invalid_request'});
           if(token)await revoke(token).catch(()=>{});
           res.setHeader('Set-Cookie',cookie(null));const fresh=freshToken();
-          const actor=await studentAccess('login_identity',JSON.stringify({code,name,grade}),fresh.slice(2));
+          const actor=await studentAccess('login_identity',JSON.stringify({code,name,grade,classCode}),fresh.slice(2));
           if(!actor||actor.role!=='student')return send(401,{error:'unauthorized'});
           res.setHeader('Set-Cookie',cookie(fresh));return send(200,{account:actor});
         }
@@ -115,4 +115,5 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret,tok
   };
 }
 module.exports={factory,readCookie,sameOrigin,cookie,provider,encodeProviderSession,decodeProviderSession};
+
 
