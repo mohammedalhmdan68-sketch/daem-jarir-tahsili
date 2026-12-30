@@ -32,7 +32,7 @@ function createAccessGuard({verifySession, findAccountBySubject}) {
       if(!session || typeof session.subject!=='string' || !session.subject || session.verified!==true) return null;
       const account=await findAccountBySubject(session.subject);
       if(!valid(account)||account.auth_subject!==session.subject) return null;
-      return Object.freeze({id:account.id,school_id:account.school_id,role:account.role,status:account.status});
+      return Object.freeze({id:account.id,school_id:account.school_id,role:account.role,status:account.status,...(account.school_wide===true?{schoolWide:true}:{}),...(typeof account.job_title==='string'&&account.job_title?{jobTitle:account.job_title}:{})});
     } catch { return null; }
   };
 }

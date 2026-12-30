@@ -19,8 +19,8 @@ function createAccountRepository(sql) {
     async findAccountBySubject(subject) {
       if(typeof subject!=='string'||subject.length<1||subject.length>512) return null;
       // Tagged parameters, never SQL string concatenation.
-      const rows=await sql`SELECT id, school_id, auth_subject, role, status
-        FROM tahsili.lookup_active_account(${subject})`;
+      const rows=await sql`SELECT id, school_id, auth_subject, role, status, job_title, school_wide
+        FROM tahsili.lookup_active_account_profile(${subject})`;
       if(!Array.isArray(rows)||rows.length!==1||rows[0].auth_subject!==subject) return null;
       return rows[0];
     }

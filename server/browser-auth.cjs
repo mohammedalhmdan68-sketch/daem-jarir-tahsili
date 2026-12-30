@@ -110,7 +110,7 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret,tok
         return send(401,{error:'unauthorized'});
       }
       if(req.method==='POST')res.setHeader('Set-Cookie',cookie(token));
-      return send(200,{account:{id:actor.id,school_id:actor.school_id,role:actor.role}});
+      return send(200,{account:{id:actor.id,school_id:actor.school_id,role:actor.role,...(actor.schoolWide?{schoolWide:true}:{}),...(actor.jobTitle?{jobTitle:actor.jobTitle}:{})}});
     }catch{return send(503,{error:'service_unavailable'});}
   };
 }
