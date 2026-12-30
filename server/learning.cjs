@@ -10,21 +10,24 @@ const subjects=new Set(['math','physics','chemistry','biology','ecology']);
 const studentActions=new Set(['status','start','attempt','answer','finish','result']);
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
 const accountActions=new Set(['account_staff_list','account_approve','account_status','account_teacher_assign']);
-const codeActions=new Set(['student_create','student_rotate']);
+const codeActions=new Set(['student_create','student_rotate','student_batch_create']);
 const writeActions=new Set(['staff_create_class','staff_assign']);
 function validate(body){
- if(typeof body==='string'){if(body.length>4096)return null;try{body=JSON.parse(body);}catch{return null;}}
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','email','targetId','status'].includes(k)))return null;
+ if(typeof body==='string'){if(body.length>16384)return null;try{body=JSON.parse(body);}catch{return null;}}
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','names','email','targetId','status'].includes(k)))return null;
  const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action)&&!codeActions.has(action))return null;
  if(!accountActions.has(action)&&!codeActions.has(action)&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
  const payload={};
+ if(action==='student_batch_create'){if(!Array.isArray(body.names)||body.names.length<1||body.names.length>40||body.names.some(n=>typeof n!=='string'||!n.trim()||n.trim().length>120)||typeof body.classId!=='string'||!UUID.test(body.classId))return null;Object.assign(payload,{names:body.names.map(n=>n.trim()),classId:body.classId});}
+ if(action!=='student_batch_create'&&Object.hasOwn(body,'names'))return null;
+
  if(action==='student_create'){if(typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>120||typeof body.classId!=='string'||!UUID.test(body.classId))return null;Object.assign(payload,{name:body.name.trim(),classId:body.classId});}
  if(action==='student_rotate'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
 
  if(action==='start'){if(!['diagnostic','practice','mock'].includes(body.kind))return null;payload.kind=body.kind;if(body.kind==='practice'){if(!subjects.has(body.subject))return null;payload.subject=body.subject;}}
  if(['attempt','answer','finish','result'].includes(action)){if(typeof body.attemptId!=='string'||!UUID.test(body.attemptId))return null;payload.attemptId=body.attemptId;}
  if(action==='answer'){if(!Number.isInteger(body.position)||body.position<1||body.position>60||!Number.isInteger(body.choice)||body.choice<1||body.choice>4)return null;payload.position=body.position;payload.choice=body.choice;}
- if(action==='staff_directory'){if(body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999))return null;if(body.query!==undefined&&(typeof body.query!=='string'||body.query.length>100))return null;payload.offset=body.offset??0;payload.query=body.query??'';}
+ if(action==='staff_directory'){if(body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999))return null;if(body.query!==undefined&&(typeof body.query!=='string'||body.query.length>100))return null;payload.offset=body.offset??0;payload.query=body.query??'';if(body.classId!==undefined){if(typeof body.classId!=='string'||!UUID.test(body.classId))return null;payload.classId=body.classId;}}
  if(action==='staff_student'||action==='staff_assign'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
  if(action==='staff_assign'){if(typeof body.classId!=='string'||!UUID.test(body.classId))return null;payload.classId=body.classId;}
  if(action==='staff_create_class'){if(!Number.isInteger(body.grade)||body.grade<1||body.grade>3||typeof body.code!=='string'||!body.code.trim()||body.code.trim().length>40||typeof body.year!=='string'||!/^\d{4}(-\d{4})?$/.test(body.year))return null;Object.assign(payload,{grade:body.grade,code:body.code.trim(),year:body.year});}
