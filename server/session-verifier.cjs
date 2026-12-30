@@ -5,8 +5,8 @@ function parseConfig(env) {
   const jwks=new URL(env.NEON_AUTH_JWKS_URL);
   const isNeon=u=>u.protocol==='https:' && u.hostname.endsWith('.neon.tech') && !u.username && !u.password && !u.port && !u.search && !u.hash;
   if(!isNeon(base)||!isNeon(jwks)||base.origin!==jwks.origin||!base.pathname.endsWith('/auth')||
-     jwks.pathname!==base.pathname+'/jwks'||
-     typeof env.TAHSILI_AUTH_AUDIENCE!=='string'||!env.TAHSILI_AUTH_AUDIENCE.trim())
+     jwks.pathname!==base.pathname+'/.well-known/jwks.json'||
+     env.TAHSILI_AUTH_AUDIENCE!==base.origin)
     throw new Error('Authentication not configured');
   return {issuer:base.origin,jwks,audience:env.TAHSILI_AUTH_AUDIENCE};
 }

@@ -2,14 +2,14 @@
 const test=require('node:test');const assert=require('node:assert/strict');
 const {createVerifier,parseConfig}=require('./session-verifier.cjs');
 const {buildSessionHandler}=require('./session-handler.cjs');
-const env={NEON_AUTH_BASE_URL:'https://ep-fake.neonauth.eu-west-2.aws.neon.tech/neondb/auth',NEON_AUTH_JWKS_URL:'https://ep-fake.neonauth.eu-west-2.aws.neon.tech/neondb/auth/jwks',TAHSILI_AUTH_AUDIENCE:'expected-audience'};
+const env={NEON_AUTH_BASE_URL:'https://ep-fake.neonauth.eu-west-2.aws.neon.tech/neondb/auth',NEON_AUTH_JWKS_URL:'https://ep-fake.neonauth.eu-west-2.aws.neon.tech/neondb/auth/.well-known/jwks.json',TAHSILI_AUTH_AUDIENCE:'https://ep-fake.neonauth.eu-west-2.aws.neon.tech'};
 const token='a.b.c';
 function mockJose(payload={sub:'test-subject'},failure=false){
  return {createRemoteJWKSet:url=>{assert.equal(url.href,env.NEON_AUTH_JWKS_URL);return 'keys';},
  jwtVerify:async(t,keys,opts)=>{assert.equal(t,token);assert.equal(keys,'keys');assert.equal(opts.issuer,new URL(env.NEON_AUTH_BASE_URL).origin);assert.equal(opts.audience,env.TAHSILI_AUTH_AUDIENCE);assert.deepEqual(opts.algorithms,['EdDSA']);assert.deepEqual(opts.requiredClaims,['sub','iss','aud','exp','iat']);if(failure)throw Error('invalid');return {payload};}};
 }
-test('provider config requires the same HTTPS Neon origin and fixed key path',()=>assert.equal(parseConfig(env).audience,'expected-audience'));
-for(const [name,change] of [['foreign key host',{NEON_AUTH_JWKS_URL:'https://evil.invalid/jwks'}],['wrong path',{NEON_AUTH_JWKS_URL:env.NEON_AUTH_JWKS_URL+'/other'}],['no audience',{TAHSILI_AUTH_AUDIENCE:''}],['insecure',{NEON_AUTH_BASE_URL:env.NEON_AUTH_BASE_URL.replace('https','http')}]]){
+test('provider config requires the same HTTPS Neon origin and fixed key path',()=>assert.equal(parseConfig(env).audience,new URL(env.NEON_AUTH_BASE_URL).origin));
+for(const [name,change] of [['foreign key host',{NEON_AUTH_JWKS_URL:'https://evil.invalid/jwks'}],['legacy JWKS path',{NEON_AUTH_JWKS_URL:env.NEON_AUTH_BASE_URL+'/jwks'}],['wrong audience',{TAHSILI_AUTH_AUDIENCE:'https://another.invalid'}],['wrong path',{NEON_AUTH_JWKS_URL:env.NEON_AUTH_JWKS_URL+'/other'}],['no audience',{TAHSILI_AUTH_AUDIENCE:''}],['insecure',{NEON_AUTH_BASE_URL:env.NEON_AUTH_BASE_URL.replace('https','http')}]]){
  test('rejects '+name,()=>assert.throws(()=>parseConfig({...env,...change})));
 }
 test('verified subject returned',async()=>assert.deepEqual(await createVerifier({env,jose:mockJose()})(token),{subject:'test-subject',verified:true}));
