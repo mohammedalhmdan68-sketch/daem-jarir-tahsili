@@ -7,18 +7,24 @@ const {createAccessGuard}=require('./access.cjs');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const subjects=new Set(['math','physics','chemistry','biology']);
 const studentActions=new Set(['status','start','attempt','answer','finish','result']);
+const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
+const writeActions=new Set(['staff_create_class','staff_assign']);
 function validate(body){
  if(typeof body==='string'){if(body.length>4096)return null;try{body=JSON.parse(body);}catch{return null;}}
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice'].includes(k)))return null;
- const action=body.action; if(!studentActions.has(action)&&action!=='staff_report')return null;
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year'].includes(k)))return null;
+ const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action))return null;
  const payload={};
  if(action==='start'){if(!['diagnostic','practice','mock'].includes(body.kind))return null;payload.kind=body.kind;if(body.kind==='practice'){if(!subjects.has(body.subject))return null;payload.subject=body.subject;}}
  if(['attempt','answer','finish','result'].includes(action)){if(typeof body.attemptId!=='string'||!UUID.test(body.attemptId))return null;payload.attemptId=body.attemptId;}
  if(action==='answer'){if(!Number.isInteger(body.position)||body.position<1||body.position>60||!Number.isInteger(body.choice)||body.choice<1||body.choice>4)return null;payload.position=body.position;payload.choice=body.choice;}
+ if(action==='staff_directory'){if(body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999))return null;if(body.query!==undefined&&(typeof body.query!=='string'||body.query.length>100))return null;payload.offset=body.offset??0;payload.query=body.query??'';}
+ if(action==='staff_student'||action==='staff_assign'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
+ if(action==='staff_assign'){if(typeof body.classId!=='string'||!UUID.test(body.classId))return null;payload.classId=body.classId;}
+ if(action==='staff_create_class'){if(!Number.isInteger(body.grade)||body.grade<1||body.grade>3||typeof body.code!=='string'||!body.code.trim()||body.code.trim().length>40||typeof body.year!=='string'||!/^\d{4}(-\d{4})?$/.test(body.year))return null;Object.assign(payload,{grade:body.grade,code:body.code.trim(),year:body.year});}
  return {action,payload};
 }
 function createLearningRepository(sql){return async(actor,action,payload)=>{
- const r=await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
+ const r=staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
  if(r.length!==1||typeof r[0].data!=='object')throw Error('Invalid response');return r[0].data;
 };}
 function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
@@ -40,7 +46,7 @@ function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
   try{
    const jwt=await provider(env,fetcher)('/token',{token});const actor=jwt?.token?await(await guard())(jwt.token):null;
    if(!actor||!UUID.test(actor.id))return send(401,{error:'unauthorized'});
-   if(body.action==='staff_report'?!['admin','deputy','teacher'].includes(actor.role):actor.role!=='student')return send(403,{error:'forbidden'});
+   if(staffActions.has(body.action)?!(writeActions.has(body.action)?['admin','deputy']:['admin','deputy','teacher']).includes(actor.role):actor.role!=='student')return send(403,{error:'forbidden'});
    const result=await(await learning())(actor.id,body.action,body.payload);
    const status=result.error?({forbidden:403,not_found:404,invalid_request:400}[result.error]||409):200;
    return send(status,result);
