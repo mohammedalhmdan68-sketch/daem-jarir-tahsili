@@ -17,11 +17,12 @@ async function createStaffIdentity(env,fetcher,payload){
  return typeof result?.id==='string'&&result.id.length>0&&result.id.length<=512?result.id:null;
 }
 const subjects=new Set(['math','physics','chemistry','biology','ecology']);
-const studentActions=new Set(['status','start','attempt','answer','finish','result']);
+const studentActions=new Set(['status','start','attempt','answer','finish','result','practice_feedback']);
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
 const accountActions=new Set(['account_staff_list','account_approve','account_status','account_teacher_assign','staff_provision']);
 const codeActions=new Set(['student_create','student_rotate','student_batch_create','student_code_view','student_codes_view_class']);
-const contentActions=new Set(['student_rename','bank_list','bank_create']);
+const bankActions=new Set(['bank_list','bank_create','bank_edit','bank_review','bank_coverage']);
+const contentActions=new Set(['student_rename',...bankActions]);
 const isStaff=role=>['admin','deputy','teacher'].includes(role);
 function canAct(role,action,payload={}){
  if(accountActions.has(action)){if(['staff_provision','account_staff_list','account_teacher_assign'].includes(action))return role==='admin';if(action==='account_approve')return role==='admin'||(isStaff(role)&&payload.role==='student');return isStaff(role);}
@@ -30,20 +31,22 @@ function canAct(role,action,payload={}){
 }
 function validate(body){
  if(typeof body==='string'){if(body.length>65000)return null;try{body=JSON.parse(body);}catch{return null;}}
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','names','email','targetId','status','jobTitle','schoolWide','skill','prompt','options','correct','explanation'].includes(k)))return null;
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','kind','subject','attemptId','position','choice','studentId','classId','offset','query','grade','code','year','role','name','names','email','targetId','status','jobTitle','schoolWide','skill','prompt','options','correct','explanation','meta','questionId','state'].includes(k)))return null;
  const action=body.action; if(!studentActions.has(action)&&!staffActions.has(action)&&!accountActions.has(action)&&!codeActions.has(action)&&!contentActions.has(action))return null;
  if(!accountActions.has(action)&&!codeActions.has(action)&&action!=='student_rename'&&['role','name','email','targetId','status'].some(k=>Object.hasOwn(body,k)))return null;
  const payload={};
  if(contentActions.has(action)){
-  const allowedKeys=action==='student_rename'?['action','studentId','name']:action==='bank_list'?['action','subject','offset']:['action','subject','skill','prompt','options','correct','explanation'];
-  if(Object.keys(body).some(k=>!allowedKeys.includes(k)))return null;
-  if(action==='student_rename'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId)||typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>120)return null;return {action,payload:{studentId:body.studentId,name:body.name.trim()}};}
-  if(action==='bank_list'){if(body.subject!==undefined&&!subjects.has(body.subject)||body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999))return null;return {action,payload:{...(body.subject?{subject:body.subject}:{}),offset:body.offset??0}};}
   const validText=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max;
-  if(!subjects.has(body.subject)||!validText(body.skill,150)||!validText(body.prompt,10000)||!validText(body.explanation,10000)||!Array.isArray(body.options)||body.options.length!==4||body.options.some(v=>!validText(v,2000))||new Set(body.options.map(v=>v.trim().toLowerCase())).size!==4||!Number.isInteger(body.correct)||body.correct<1||body.correct>4)return null;
-  return {action,payload:{subject:body.subject,skill:body.skill.trim(),prompt:body.prompt.trim(),explanation:body.explanation.trim(),options:body.options.map(v=>v.trim()),correct:body.correct}};
+  const keys=(allowed)=>Object.keys(body).every(k=>allowed.includes(k));
+  if(action==='student_rename'){if(!keys(['action','studentId','name'])||typeof body.studentId!=='string'||!UUID.test(body.studentId)||!validText(body.name,120))return null;return {action,payload:{studentId:body.studentId,name:body.name.trim()}};}
+  if(action==='bank_coverage')return keys(['action'])?{action,payload:{}}:null;
+  if(action==='bank_list'){if(!keys(['action','subject','grade','state','query','offset'])||body.subject!==undefined&&!subjects.has(body.subject)||body.grade!==undefined&&![1,2,3].includes(body.grade)||body.state!==undefined&&!['draft','approved','retired'].includes(body.state)||body.query!==undefined&&(typeof body.query!=='string'||body.query.length>100)||body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999))return null;const {action:_,...p}=body;return {action,payload:p};}
+  if(action==='bank_review'){if(!keys(['action','questionId','state'])||typeof body.questionId!=='string'||!UUID.test(body.questionId)||!['draft','approved','retired'].includes(body.state))return null;return {action,payload:{questionId:body.questionId,state:body.state}};}
+  if(!keys(['action','subject','skill','prompt','options','correct','explanation','meta',...(action==='bank_edit'?['questionId']:[])])||action==='bank_edit'&&(typeof body.questionId!=='string'||!UUID.test(body.questionId))||!subjects.has(body.subject)||!validText(body.skill,150)||!validText(body.prompt,10000)||!validText(body.explanation,10000)||!Array.isArray(body.options)||body.options.length!==4||body.options.some(v=>!validText(v,2000))||new Set(body.options.map(v=>v.trim().toLowerCase())).size!==4||!Number.isInteger(body.correct)||body.correct<1||body.correct>4)return null;
+  const m=body.meta;if(!m||typeof m!=='object'||Array.isArray(m)||!['1','2','3'].includes(m.grade)||!['easy','medium','hard'].includes(m.difficulty)||!['understand','apply','analyze','reason'].includes(m.level)||['unit','lesson','subskill','source'].some(k=>!validText(m[k],300))||Object.entries(m).some(([k,v])=>!['grade','unit','lesson','subskill','difficulty','level','source','hint','mental','creative','mistake','diagram'].includes(k)||typeof v!=='string'||v.length>(k==='diagram'?40000:['hint','mental','creative','mistake'].includes(k)?4000:300))||m.diagram&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(m.diagram))return null;
+  return {action,payload:{subject:body.subject,skill:body.skill.trim(),prompt:body.prompt.trim(),options:body.options.map(v=>v.trim()),correct:body.correct,explanation:body.explanation.trim(),meta:m,...(action==='bank_edit'?{questionId:body.questionId}:{})}};
  }
- if(['skill','prompt','options','correct','explanation'].some(k=>Object.hasOwn(body,k)))return null;
+ if(['skill','prompt','options','correct','explanation','meta','questionId','state'].some(k=>Object.hasOwn(body,k)))return null;
  if(Object.hasOwn(body,'schoolWide')&&action!=='staff_provision')return null;
  if(Object.hasOwn(body,'jobTitle')&&((action!=='staff_provision'&&(action!=='account_approve'||body.role!=='teacher'))||typeof body.jobTitle!=='string'||body.jobTitle.trim().length>100))return null;
  if(Object.hasOwn(body,'jobTitle')&&body.jobTitle.trim())payload.jobTitle=body.jobTitle.trim();
@@ -55,7 +58,8 @@ function validate(body){
  if(action==='student_rotate'||action==='student_code_view'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
 
  if(action==='start'){if(!['diagnostic','practice','mock'].includes(body.kind))return null;payload.kind=body.kind;if(body.kind==='practice'){if(!subjects.has(body.subject))return null;payload.subject=body.subject;}}
- if(['attempt','answer','finish','result'].includes(action)){if(typeof body.attemptId!=='string'||!UUID.test(body.attemptId))return null;payload.attemptId=body.attemptId;}
+ if(['attempt','answer','finish','result','practice_feedback'].includes(action)){if(typeof body.attemptId!=='string'||!UUID.test(body.attemptId))return null;payload.attemptId=body.attemptId;}
+ if(action==='practice_feedback'){if(!Number.isInteger(body.position)||body.position<1||body.position>60)return null;payload.position=body.position;}
  if(action==='answer'){if(!Number.isInteger(body.position)||body.position<1||body.position>60||!Number.isInteger(body.choice)||body.choice<1||body.choice>4)return null;payload.position=body.position;payload.choice=body.choice;}
  if(action==='staff_directory'){if(body.offset!==undefined&&(!Number.isInteger(body.offset)||body.offset<0||body.offset>99999))return null;if(body.query!==undefined&&(typeof body.query!=='string'||body.query.length>100))return null;payload.offset=body.offset??0;payload.query=body.query??'';if(body.classId!==undefined){if(typeof body.classId!=='string'||!UUID.test(body.classId))return null;payload.classId=body.classId;}}
  if(action==='staff_student'||action==='staff_assign'){if(typeof body.studentId!=='string'||!UUID.test(body.studentId))return null;payload.studentId=body.studentId;}
@@ -72,7 +76,7 @@ function validate(body){
  return {action,payload};
 }
 function createLearningRepository(sql){return async(actor,action,payload)=>{
- const r=contentActions.has(action)?await sql`SELECT tahsili.staff_content_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='staff_provision_prepare'||action==='staff_provision_complete'?await sql`SELECT tahsili.staff_provision_action(${actor}::uuid,${action==='staff_provision_prepare'?'prepare':'complete'},${JSON.stringify(payload)}::jsonb) AS data`:codeActions.has(action)?await sql`SELECT tahsili.student_code_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
+ const r=bankActions.has(action)?await sql`SELECT tahsili.bank_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='practice_feedback'?await sql`SELECT tahsili.practice_feedback(${actor}::uuid,${JSON.stringify(payload)}::jsonb) AS data`:contentActions.has(action)?await sql`SELECT tahsili.staff_content_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:action==='staff_provision_prepare'||action==='staff_provision_complete'?await sql`SELECT tahsili.staff_provision_action(${actor}::uuid,${action==='staff_provision_prepare'?'prepare':'complete'},${JSON.stringify(payload)}::jsonb) AS data`:codeActions.has(action)?await sql`SELECT tahsili.student_code_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:accountActions.has(action)?await sql`SELECT tahsili.account_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:staffActions.has(action)&&action!=='staff_report'?await sql`SELECT tahsili.staff_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`:await sql`SELECT tahsili.learning_action(${actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS data`;
  if(r.length!==1||typeof r[0].data!=='object')throw Error('Invalid response');return r[0].data;
 };}
 function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>studentSession(env,action,secret),loadGuard=async()=>{
