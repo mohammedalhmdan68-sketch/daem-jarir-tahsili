@@ -20,8 +20,8 @@ BEGIN
  IF tahsili.learning_action(dep,'staff_report','{}') ->> 'students' IS DISTINCT FROM '600' THEN RAISE EXCEPTION 'deputy count wrong'; END IF;
  IF tahsili.learning_action(te,'staff_report','{}') ->> 'students' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'teacher class scope wrong'; END IF;
  INSERT INTO tahsili.questions(school_id,subject,skill,prompt,options,correct,explanation,status)
- SELECT sc,s,'QA skill','QA fixture '||i,ARRAY['A','B','C','D'],1,'QA fixture explanation','approved'
- FROM unnest(ARRAY['math','physics','chemistry','biology']) s CROSS JOIN generate_series(1,15) i;
+ SELECT sc,s,'QA skill','QA fixture '||g.fixture_no,ARRAY['A','B','C','D'],1,'QA fixture explanation','approved'
+ FROM unnest(ARRAY['math','physics','chemistry','biology']) s CROSS JOIN generate_series(1,15) AS g(fixture_no);
  r:=tahsili.learning_action(st,'start','{"kind":"diagnostic"}'); aid:=(r->>'attemptId')::uuid;
  IF aid IS NULL THEN RAISE EXCEPTION 'start failed %',r; END IF;
  p:=jsonb_build_object('attemptId',aid);
