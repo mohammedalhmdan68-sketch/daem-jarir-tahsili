@@ -171,3 +171,19 @@ body:has(#staff-area:not([hidden])) main.shell{width:min(1100px,calc(100% - 32px
 #login #status{margin:.45rem 0 0;min-height:0;font-size:.96rem}
 #login #status:empty{display:none}
 @media(max-width:680px){#login{grid-template-columns:1fr;border-radius:15px}#login .intro{flex-direction:row;align-items:center;justify-content:flex-start;gap:.65rem;padding:.8rem .9rem}#login .intro h1{font-size:1.37rem;line-height:1.3}#login .intro p{font-size:.91rem;line-height:1.4;margin:.2rem 0 0}.entry-icon{width:43px;height:43px;border-radius:11px}.entry-icon svg{width:25px;height:25px}#login form{padding:.9rem .95rem}#login form h2{font-size:1.4rem;margin-bottom:.5rem}#login .login-modes{margin-bottom:.6rem}#login .login-modes button{font-size:.95rem}#login label{margin-top:.5rem}#login input,#login select{min-height:44px}body:has(#login:not([hidden])) main.shell{min-height:auto;padding-block:.7rem}body:has(#login:not([hidden])) footer{padding:.5rem;font-size:.91rem}}
+
+/* Login visual refinement, isolated from all authenticated pages. */
+#login .intro{align-items:flex-start;gap:.7rem}
+#login .intro h1{font-size:clamp(1.55rem,2.6vw,1.95rem);line-height:1.4}
+#login form h2{font-size:1.5rem;margin-bottom:.65rem}
+#login .login-modes{margin-bottom:.75rem}
+#login #code-fields,#login #staff-fields{display:grid;gap:.28rem}
+#login label{margin:.55rem 0 .13rem;line-height:1.35;font-size:1rem}
+#login #code-fields label:first-child,#login #staff-fields label:first-child{margin-top:0}
+#login input,#login select{min-height:47px;border-color:#bacdce}
+#login input:focus,#login select:focus{outline:2px solid #bf9b57;outline-offset:2px;border-color:#7b9996}
+#login .entry-secret button{border-radius:7px}
+#login .entry-secret button[aria-pressed="true"]{color:#08766c;background:#e5f4ef}
+#login #request-reset{font-weight:700;font-size:.96rem;text-decoration:none;margin:.48rem 0 0;min-height:44px;padding:.35rem .5rem}
+#login #request-reset:hover{text-decoration:underline}
+@media(max-width:680px){#login .intro{align-items:center;justify-content:flex-start;padding:.72rem .9rem;gap:.65rem}#login .intro h1{font-size:1.36rem;line-height:1.4}#login form h2{font-size:1.4rem;margin:0 0 .55rem}#login form{padding:.85rem .95rem}#login label{font-size:1rem}#login input,#login select{min-height:46px}#login #request-reset{margin-top:.38rem}}
