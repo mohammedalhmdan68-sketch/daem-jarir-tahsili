@@ -1,7 +1,7 @@
 'use strict';
 const {allowed}=require('./preview-check.cjs');
 const {parseConfig,createVerifier}=require('./session-verifier.cjs');
-const {openRuntimeRepository}=require('./database.cjs');
+const {openRuntimeRepository,validateRuntimeUrl}=require('./database.cjs');
 const {createAccessGuard}=require('./access.cjs');
 const COOKIE='__Host-tahsili-session';
 const validToken=t=>typeof t==='string'&&t.length>=20&&t.length<=2048&&/^[A-Za-z0-9._~%+\-=]+$/.test(t);
@@ -36,7 +36,11 @@ function provider(env,fetcher){
     if(!r.ok){console.info('tahsili preview provider',path,r.status);return null;}const json=await r.json();if(path==='/sign-in/email')return {session:encodeProviderSession(r.headers)};return json;
   };
 }
-function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
+const emailValid=e=>typeof e==='string'&&e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+function factory({env=process.env,fetcher=fetch,claimReset=async email=>{
+  const {neon}=await import('@neondatabase/serverless');const sql=neon(validateRuntimeUrl(env.TAHSILI_RUNTIME_DATABASE_URL));
+  const rows=await sql`SELECT tahsili.claim_password_reset(${email}) AS allowed`;return rows[0]?.allowed===true;
+},loadGuard=async()=>{
   const jose=await import('jose');const repo=await openRuntimeRepository(env);
   return createAccessGuard({verifySession:createVerifier({env,jose}),findAccountBySubject:repo.findAccountBySubject});
 }}={}){
@@ -54,13 +58,28 @@ function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
       const revoke=async t=>{if(t)await call('/sign-out',{method:'POST',token:t,body:{}});};
       if(req.method==='POST'){
         if(!String(req.headers?.['content-type']||'').startsWith('application/json'))return send(415,{error:'unsupported_media_type'});
-        let body=req.body;if(typeof body==='string'&&body.length<=4096)body=JSON.parse(body);
+        let body=req.body;if(typeof body==='string'){if(body.length>4096)return send(400,{error:'invalid_request'});try{body=JSON.parse(body);}catch{return send(400,{error:'invalid_request'});}}
         if(body?.action==='logout'){
           res.setHeader('Set-Cookie',cookie(null));
           if(token){const result=await call('/sign-out',{method:'POST',token,body:{}});if(!result)return send(503,{error:'logout_not_confirmed'});}
           return send(200,{signedOut:true});
         }
-        if(body?.action!=='login'||typeof body.email!=='string'||!/^tahsili-qa-[0-9]+@example\.invalid$/.test(body.email)||typeof body.password!=='string'||body.password.length<8||body.password.length>256)return send(400,{error:'invalid_request'});
+        if(body?.action==='request_reset'){
+          if(!emailValid(body.email))return send(400,{error:'invalid_request'});
+          const email=body.email.trim().toLowerCase();
+          if(await claimReset(email)){
+            const result=await call('/request-password-reset',{method:'POST',body:{email,redirectTo:'https://'+req.headers.host+'/portal.html'}});
+            if(!result)console.info('tahsili reset request not accepted by provider');
+          }
+          return send(200,{requested:true});
+        }
+        if(body?.action==='reset_password'){
+          if(typeof body.token!=='string'||!/^[-A-Za-z0-9_~.%]{16,512}$/.test(body.token)||typeof body.password!=='string'||body.password.length<12||body.password.length>128)return send(400,{error:'invalid_request'});
+          const result=await call('/reset-password',{method:'POST',body:{token:body.token,newPassword:body.password}});
+          if(result){res.setHeader('Set-Cookie',cookie(null));return send(200,{reset:true});}
+          return send(400,{error:'reset_failed'});
+        }
+        if(body?.action!=='login'||!emailValid(body.email)||typeof body.password!=='string'||body.password.length<8||body.password.length>256)return send(400,{error:'invalid_request'});
         if(token)await revoke(token).catch(()=>{});
         res.setHeader('Set-Cookie',cookie(null));
         const signed=await call('/sign-in/email',{method:'POST',body:{email:body.email,password:body.password,rememberMe:false}});
