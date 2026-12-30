@@ -1,12 +1,21 @@
 'use strict';
 const {allowed}=require('./release-policy.cjs');
-const {randomBytes}=require('node:crypto');
 const {readCookie,sameOrigin,provider}=require('./browser-auth.cjs');
 const {createVerifier}=require('./session-verifier.cjs');
 const {openRuntimeRepository,validateRuntimeUrl}=require('./database.cjs');
 const {createAccessGuard}=require('./access.cjs');
 const {isStudentToken,studentSession}=require('./student-code.cjs');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PROVISION_URL='https://console.neon.tech/api/v2/projects/soft-forest-63644728/branches/br-young-rice-bjhjy5kd/auth/users';
+async function createStaffIdentity(env,fetcher,payload){
+ const key=env.TAHSILI_NEON_PROVISION_KEY;
+ if(env.VERCEL_ENV!=='production'||typeof key!=='string'||!/^napi_[A-Za-z0-9_-]+$/.test(key))return null;
+ const r=await fetcher(PROVISION_URL,{method:'POST',headers:{Authorization:'Bearer '+key,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({email:payload.email,name:payload.name}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)return null;
+ const result=await r.json();
+ // The management endpoint returns the ID. SQL independently checks that the ID belongs to the exact submitted email.
+ return typeof result?.id==='string'&&result.id.length>0&&result.id.length<=512?result.id:null;
+}
 const subjects=new Set(['math','physics','chemistry','biology','ecology']);
 const studentActions=new Set(['status','start','attempt','answer','finish','result']);
 const staffActions=new Set(['staff_report','staff_directory','staff_student','staff_create_class','staff_assign']);
@@ -78,10 +87,8 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>s
     else if(pre.state==='new'||pre.state==='verified'){
      const call=provider(env,fetcher);let providerSubject;
      if(pre.state==='new'){
-      // Unknown random password: never rendered, stored in app, or sent to the administrator.
-      const signup=await call('/sign-up/email',{method:'POST',body:{name:body.payload.name,email:body.payload.email,password:randomBytes(32).toString('base64url')+'Aa9!'}});
-      if(typeof signup?.user?.id!=='string'||!signup.user.id||signup.user.id.length>512||signup.user.email?.toLowerCase()!==body.payload.email)return send(409,{error:'provision_failed'});
-      providerSubject=signup.user.id;
+      providerSubject=await createStaffIdentity(env,fetcher,body.payload);
+      if(!providerSubject)return send(409,{error:'provision_failed'});
      }
      result=await run(actor.id,'staff_provision_complete',{...body.payload,...(providerSubject?{providerSubject}:{})});
      if(result.created){let activationRequested=false;try{activationRequested=!!(await call('/request-password-reset',{method:'POST',body:{email:body.payload.email,redirectTo:'https://'+req.headers.host+'/portal.html'}}));}catch{}result={created:true,activationRequested};}
@@ -92,4 +99,5 @@ function factory({env=process.env,fetcher=fetch,studentAccess=(action,secret)=>s
   }catch{return send(503,{error:'service_unavailable'});}
  };
 }
-module.exports={factory,validate,createLearningRepository};
+module.exports={factory,validate,createLearningRepository,createStaffIdentity};
+
