@@ -1,9 +1,9 @@
 -- Preview only. No new user identities or records seeded.
 BEGIN;
-CREATE UNIQUE INDEX one_active_deputy_per_school ON tahsili.accounts(school_id) WHERE role='deputy' AND status='active';
-CREATE FUNCTION tahsili.account_action(p_actor uuid,p_action text,p_payload jsonb)
+CREATE UNIQUE INDEX IF NOT EXISTS one_active_deputy_per_school ON tahsili.accounts(school_id) WHERE role='deputy' AND status='active';
+CREATE OR REPLACE FUNCTION tahsili.account_action(p_actor uuid,p_action text,p_payload jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
-DECLARE a tahsili.accounts%ROWTYPE; t tahsili.accounts%ROWTYPE; target uuid; subject text; nm text; email text; r text; st text;
+DECLARE a tahsili.accounts%ROWTYPE; t tahsili.accounts%ROWTYPE; target uuid; subject text; nm text; wanted_email text; r text; st text;
 BEGIN
  SELECT * INTO a FROM tahsili.accounts WHERE id=p_actor AND status='active' FOR UPDATE;
  IF NOT FOUND OR a.role NOT IN ('admin','deputy') THEN RETURN jsonb_build_object('error','forbidden'); END IF;
@@ -14,10 +14,10 @@ BEGIN
      FROM tahsili.accounts u WHERE u.school_id=a.school_id AND u.role IN ('admin','deputy','teacher')),
      'classes',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',c.id,'code',c.class_code,'year',c.academic_year) ORDER BY c.academic_year,c.class_code),'[]'::jsonb) FROM tahsili.classes c WHERE c.school_id=a.school_id));
  ELSIF p_action='account_approve' THEN
-   r:=p_payload->>'role'; nm:=trim(p_payload->>'name'); email:=lower(trim(p_payload->>'email'));
-   IF r IS NULL OR r NOT IN ('student','teacher','deputy') OR nm IS NULL OR length(nm) NOT BETWEEN 1 AND 120 OR email IS NULL OR length(email) NOT BETWEEN 3 AND 254 THEN RETURN jsonb_build_object('error','invalid_request'); END IF;
+   r:=p_payload->>'role'; nm:=trim(p_payload->>'name'); wanted_email:=lower(trim(p_payload->>'email'));
+   IF r IS NULL OR r NOT IN ('student','teacher','deputy') OR nm IS NULL OR length(nm) NOT BETWEEN 1 AND 120 OR wanted_email IS NULL OR length(wanted_email) NOT BETWEEN 3 AND 254 THEN RETURN jsonb_build_object('error','invalid_request'); END IF;
    IF a.role='deputy' AND r<>'student' THEN RETURN jsonb_build_object('error','forbidden'); END IF;
-   SELECT u.id::text INTO subject FROM neon_auth."user" u WHERE lower(u.email)=email AND coalesce(u.banned,false)=false;
+   SELECT u.id::text INTO subject FROM neon_auth."user" u WHERE lower(u.email)=wanted_email AND coalesce(u.banned,false)=false;
    IF subject IS NULL THEN RETURN jsonb_build_object('error','identity_missing'); END IF;
    IF EXISTS(SELECT 1 FROM tahsili.accounts WHERE auth_subject=subject) THEN RETURN jsonb_build_object('error','account_exists'); END IF;
    IF r='deputy' AND EXISTS(SELECT 1 FROM tahsili.accounts WHERE school_id=a.school_id AND role='deputy' AND status='active') THEN RETURN jsonb_build_object('error','deputy_exists'); END IF;
