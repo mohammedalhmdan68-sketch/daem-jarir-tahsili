@@ -16,14 +16,24 @@ function sameOrigin(req,env){
   const host=req.headers?.host;
   return typeof host==='string'&&[env.VERCEL_URL,env.VERCEL_BRANCH_URL].includes(host)&&req.headers?.origin==='https://'+host;
 }
+function encodeProviderSession(headers){
+  const cookies=headers?.getSetCookie?.()||[];
+  const matches=cookies.map(v=>v.split(';')[0]).filter(v=>/^[A-Za-z0-9_.-]{1,100}\.session_token=[A-Za-z0-9._~%+\-=]{20,1800}$/.test(v));
+  return matches.length===1?Buffer.from(matches[0],'utf8').toString('base64url'):null;
+}
+function decodeProviderSession(token){
+  if(!validToken(token))return null;
+  const pair=Buffer.from(token,'base64url').toString('utf8');
+  return /^[A-Za-z0-9_.-]{1,100}\.session_token=[A-Za-z0-9._~%+\-=]{20,1800}$/.test(pair)?pair:null;
+}
 function provider(env,fetcher){
   parseConfig(env);const base=env.NEON_AUTH_BASE_URL;
   return async (path,{method='GET',token,body}={})=>{
     const headers={Accept:'application/json',Origin:'https://'+env.VERCEL_URL};
-    if(token)headers.Authorization='Bearer '+token;
+    if(token){const pair=decodeProviderSession(token);if(!pair)return null;headers.Cookie=pair;}
     if(body){headers['Content-Type']='application/json';}
     const r=await fetcher(base+path,{method,headers,body:body?JSON.stringify(body):undefined,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});
-    if(!r.ok){console.info('tahsili preview provider',path,r.status);return null;}return r.json();
+    if(!r.ok){console.info('tahsili preview provider',path,r.status);return null;}const json=await r.json();if(path==='/sign-in/email')return {session:encodeProviderSession(r.headers)};return json;
   };
 }
 function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
@@ -54,7 +64,7 @@ function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
         if(token)await revoke(token).catch(()=>{});
         res.setHeader('Set-Cookie',cookie(null));
         const signed=await call('/sign-in/email',{method:'POST',body:{email:body.email,password:body.password,rememberMe:false}});
-        token=signed?.token;console.info('tahsili preview sign-in issued session',validToken(token));
+        token=signed?.session;console.info('tahsili preview sign-in issued session',validToken(token));
       }
       if(!validToken(token))return send(401,{error:'unauthorized'});
       // Fresh provider-issued JWT on every request; no JWT or session token exposed to JS.
@@ -70,4 +80,4 @@ function factory({env=process.env,fetcher=fetch,loadGuard=async()=>{
     }catch{return send(503,{error:'service_unavailable'});}
   };
 }
-module.exports={factory,readCookie,sameOrigin,cookie,provider};
+module.exports={factory,readCookie,sameOrigin,cookie,provider,encodeProviderSession,decodeProviderSession};
