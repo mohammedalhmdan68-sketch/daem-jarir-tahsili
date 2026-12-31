@@ -66,3 +66,15 @@
 .conditional-expression .formula-ltr{vertical-align:middle;padding-block:1px}
 
 .question-options-ltr.wide-options{grid-template-columns:1fr}.question-v3 math mtable{font-size:.94em}
+
+/* True full-height matrix delimiters, independent of glyph stretching. */
+math mtable.matrix-bracket {
+  border-left: 1.6px solid currentColor;
+  border-right: 1.6px solid currentColor;
+  padding: .09em .38em;
+  background:
+    linear-gradient(currentColor,currentColor) left top / .25em 1.6px no-repeat,
+    linear-gradient(currentColor,currentColor) right top / .25em 1.6px no-repeat,
+    linear-gradient(currentColor,currentColor) left bottom / .25em 1.6px no-repeat,
+    linear-gradient(currentColor,currentColor) right bottom / .25em 1.6px no-repeat;
+}
