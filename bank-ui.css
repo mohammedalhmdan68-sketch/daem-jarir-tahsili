@@ -86,3 +86,7 @@ math mtable.matrix-bracket {
 .domain-line .formula-ltr{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .standalone-formula{text-align:center;direction:ltr;unicode-bidi:isolate;min-width:0}
 .question-prompt .standalone-formula .formula-ltr{overflow-x:auto;overflow-y:hidden}
+
+/* Separate inline Arabic wording and isolated left-to-right equations. */
+.question-rich .formula-ltr{margin-inline:.12em}
+.question-option .formula-ltr,.standalone-formula .formula-ltr,.logic-definition-label>.formula-ltr,.domain-line .formula-ltr{margin-inline:0}
