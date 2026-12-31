@@ -78,3 +78,11 @@ math mtable.matrix-bracket {
     linear-gradient(currentColor,currentColor) left bottom / .25em 1.6px no-repeat,
     linear-gradient(currentColor,currentColor) right bottom / .25em 1.6px no-repeat;
 }
+
+/* Domain-bearing and long math choices use an entire row, never a clipped half-card. */
+.question-options-ltr.wide-options{grid-template-columns:minmax(0,1fr)}
+.question-option>.domain-option{display:grid;gap:3px;justify-items:center;min-width:0;flex:1}
+.domain-line{direction:ltr;unicode-bidi:isolate;width:100%;min-width:0;text-align:center;line-height:1.45}
+.domain-line .formula-ltr{max-width:100%;overflow-x:auto;overflow-y:hidden}
+.standalone-formula{text-align:center;direction:ltr;unicode-bidi:isolate;min-width:0}
+.question-prompt .standalone-formula .formula-ltr{overflow-x:auto;overflow-y:hidden}
