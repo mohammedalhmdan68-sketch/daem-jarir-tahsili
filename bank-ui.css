@@ -22,3 +22,29 @@
 .bank-record-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.bank-record-heading h4{margin:0}
 .solution-steps{display:grid;gap:10px}.solution-step{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #d9e5ed}.solution-step:last-child{border:0;padding-bottom:0}.solution-step>div{min-width:0;flex:1}.solution-step strong{display:block;color:#204d71;margin-bottom:3px}.step-number{display:grid;place-items:center;background:#dbeaf4;color:#204d71;font:700 15px/1 Arial,sans-serif;border-radius:50%;width:28px;height:28px;flex:none;direction:ltr}
 @media(min-width:760px){.question-v3-top{grid-template-columns:repeat(4,minmax(0,1fr))}.chip-lesson,.chip-skill{grid-column:span 2}}
+/* Mobile-first question bank: low-height tags, one surface, RTL answers */
+.question-v3-top{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:0;background:none}
+.question-chip{display:inline-flex;flex-direction:row;align-items:center;max-width:100%;width:auto;min-width:0;padding:3px 8px;border-radius:7px;font-size:.78em;line-height:1.35;font-weight:700}
+.question-v3-top .question-chip span{font-size:inherit;color:inherit;overflow-wrap:anywhere;line-height:inherit}
+.question-v3{padding:12px;gap:10px}
+.bank-record-v3{padding:12px;margin-top:12px;border-radius:15px;background:#fff}
+.bank-record-v3>.question-v3{border:0;padding:0;border-radius:0;gap:10px}
+.bank-record-heading{margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid #e8eff1}
+.bank-record-heading h4{font-size:1em;margin:0}
+.question-prompt{font-size:1.08em;line-height:1.65}
+.question-options-ltr{direction:rtl;gap:7px}
+.question-option{direction:rtl;min-height:48px;padding:7px 8px;gap:6px;text-align:right}
+.question-option>.question-rich{text-align:center;direction:rtl}
+.question-letter{padding:3px 7px;line-height:1.5}
+.formula-ltr{display:inline-flex;align-items:center;vertical-align:middle;overflow:visible;direction:ltr;unicode-bidi:isolate}
+.formula-ltr math{direction:ltr;font-size:1.05em}
+.question-option>.question-rich{overflow-x:auto;padding:1px 2px;scrollbar-width:thin}
+.question-diagram{max-height:260px;width:auto;max-width:100%}
+.bank-solution-toggle{margin-top:10px}
+.bank-solution-toggle>summary{cursor:pointer;border:1px solid #dbe8e8;border-radius:9px;background:#f2f7f7;padding:7px 11px;font-weight:700;color:#175b60}
+.question-solutions{gap:7px;margin-top:8px}
+.solution-part{padding:9px 11px;border-radius:10px}
+.solution-step{padding:6px 0;gap:8px}.solution-steps{gap:5px}
+.bank-record-v3>.controls{margin-top:8px;gap:6px}
+.bank-record-v3>.controls button{min-height:40px;padding:5px 12px}
+@media(max-width:380px){.bank-record-v3{padding:9px}.question-chip{padding:3px 6px;font-size:.76em}.question-option{padding:6px}.question-v3{padding:10px}}
