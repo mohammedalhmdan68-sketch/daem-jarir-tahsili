@@ -6,7 +6,7 @@ const bankLevels={understand:'فهم',apply:'تطبيق',analyze:'تحليل',re
 const mathNS='http://www.w3.org/1998/Math/MathML';
 function mathNode(tag,t){const n=document.createElementNS(mathNS,tag);if(t!==undefined)n.textContent=t;return n;}
 function formulaToken(token){if(token==='-')token='−';if(token==='¬'||token==='~')token='∼';if(/^[A-Za-zα-ωΑ-Ωℝℕℤℚℂ]$/u.test(token)){const n=mathNode('mi',token);if(/[ℝℕℤℚℂ]/u.test(token))n.setAttribute('mathvariant','normal');return n;}const operator=mathNode('mo',token);if(/^[()\[\]]$/.test(token))operator.setAttribute('stretchy','false');return operator;}
-function mathSpacing(r,node,previous,equationSeparator=false){const op=node.localName==='mo'?node.textContent:null;if(!op){const matrix=node.classList.contains('matrix-group');const gap=matrix && previous === 'matrix' ? 0.42 : ((matrix && previous === 'term') || (!matrix && previous === 'matrix')) ? 0.20 : previous==='function' ? .16 : 0;if(gap){const space=mathNode('mspace');space.setAttribute('width',gap+'em');r.append(space);}r.append(node);return;}const relations=/^[=≠≤≥<>≈≡∈∉⊂⊆⊥∥≅→↔⇒⇔∣]$/u;const binary=/^[+−±×÷·∧∨∪∩]$/u;const prefix=(!previous||/^[([{,;:=≠≤≥<>≈≡∈∉+−±×÷·∧∨∪∩→↔⇒⇔]$/u.test(previous));let left=0,right=0;if(relations.test(op)){left=right=.21;}else if(binary.test(op)){if(!(/[+−±]/u.test(op)&&prefix))left=right=.16;}else if(op===','||op===';'){right=equationSeparator?.38:.25;}else if(op===':'){right=.12;}else if(op==='∼'){right=.03;node.setAttribute('form','prefix');}node.setAttribute('lspace','0em');node.setAttribute('rspace','0em');const space=w=>{const n=mathNode('mspace');n.setAttribute('width',w+'em');return n;};if(left)r.append(space(left));r.append(node);if(right)r.append(space(right));}
+function mathSpacing(r,node,previous,equationSeparator=false){const op=node.localName==='mo'?node.textContent:null;if(!op){const matrix=node.classList.contains('matrix-group');const gap=matrix && previous === 'matrix' ? 0.42 : ((matrix && previous === 'term') || (!matrix && previous === 'matrix')) ? 0.20 : previous==='function' ? .16 : node.classList.contains('math-function')&&['term','°',')',']'].includes(previous) ? .24 : 0;if(gap){const space=mathNode('mspace');space.setAttribute('width',gap+'em');r.append(space);}r.append(node);return;}const relations=/^[=≠≤≥<>≈≡∈∉⊂⊆⊥∥≅→↔⇒⇔∣]$/u;const binary=/^[+−±×÷·∧∨∪∩]$/u;const prefix=(!previous||/^[([{,;:=≠≤≥<>≈≡∈∉+−±×÷·∧∨∪∩→↔⇒⇔]$/u.test(previous));let left=0,right=0;if(relations.test(op)){left=right=.21;}else if(binary.test(op)){if(!(/[+−±]/u.test(op)&&prefix))left=right=.16;}else if(op===','||op===';'){right=equationSeparator?.38:.25;}else if(op===':'){right=.12;}else if(op==='∼'){right=.03;node.setAttribute('form','prefix');}node.setAttribute('lspace','0em');node.setAttribute('rspace','0em');const space=w=>{const n=mathNode('mspace');n.setAttribute('width',w+'em');return n;};if(left)r.append(space(left));r.append(node);if(right)r.append(space(right));}
 function renderFormula(source){
  const math=mathNode('math');math.setAttribute('dir','ltr');math.setAttribute('aria-label',source.replace(/¬/g,'∼'));let i=0;
  const commands={times:'×',cdot:'·',div:'÷',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞',pi:'π',theta:'θ',alpha:'α',beta:'β',Delta:'Δ',circ:'°',angle:'∠',parallel:'∥',perp:'⊥',to:'→',rightarrow:'→',equiv:'≡',approx:'≈',sum:'∑',int:'∫',ldots:'…',sim:'∼',neg:'∼',lnot:'∼'};
@@ -25,7 +25,31 @@ function questionCard(q,choose=null,showAnswer=false){const card=el('article');c
 function fitQuestionOptions(grid){if(!grid.isConnected||grid.dataset.fixedWide==='true'||!grid.clientWidth)return;grid.classList.remove('wide-options');const clipped=[...grid.querySelectorAll('.formula-ltr')].some(span=>span.scrollWidth>span.clientWidth+2||span.querySelector('math')?.getBoundingClientRect().width>span.clientWidth+2);if(clipped)grid.classList.add('wide-options');}
 function fitAllQuestionOptions(){document.querySelectorAll('.question-options-ltr').forEach(fitQuestionOptions);}
 window.addEventListener('resize',fitAllQuestionOptions,{passive:true});document.fonts?.ready.then(fitAllQuestionOptions);
-function numberedSolution(value){const wrap=el('div');wrap.className='solution-steps';const lines=String(value).trim().split(/\n(?=\s*[0-9]+[.)-]\s*)/);const ordinals=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];for(let i=0;i<lines.length;i++){const step=el('div');step.className='solution-step';const number=el('span',String(i+1));number.className='step-number';const body=el('div'),heading=el('strong','الخطوة '+(ordinals[i]||String(i+1)));body.append(heading,richText(lines[i].replace(/^\s*[0-9]+[.)-]\s*/,'')));step.append(number,body);wrap.append(step);}return wrap;}
+// Keep complete mathematical terms together and wrap long solution identities at safe operators.
+function solutionRichText(value){
+ const body=richText(value);
+ for(const span of body.querySelectorAll('.formula-ltr')){
+  const math=span.querySelector('math'),label=math?.getAttribute('aria-label')||'';
+  if(!math||label.length<24)continue;
+  const nodes=Array.from(math.firstElementChild?.children||[]);let nesting=0,absolute=false,groups=[],current=[];
+  for(const node of nodes){
+   const op=node.localName==='mo'?node.textContent:'';
+   if(op==='|'&&nesting===0)absolute=!absolute;
+   const previous=current.filter(n=>n.localName!=='mspace').at(-1);const unary=/^[+−]$/.test(op)&&previous?.localName==='mo'&&/^[=≠≤≥≈→+−×÷·,;]$/.test(previous.textContent);const breakable=nesting===0&&!absolute&&!unary&&/^[=≠≤≥≈→+−]$/.test(op)&&current.length>1&&current.at(-1)?.localName==='mspace';
+   if(breakable){current.pop();if(current.length)groups.push(current);current=[];}
+   current.push(node);
+   if(op==='('||op==='['||op==='{')nesting++;
+   if(op===')'||op===']'||op==='}')nesting=Math.max(0,nesting-1);
+  }
+  if(current.length)groups.push(current);
+  if(groups.length<2)continue;
+  span.classList.add('solution-formula-wrap');span.setAttribute('role','math');span.setAttribute('aria-label',label);
+  const chunks=groups.map(nodes=>{const chunk=el('span');chunk.className='solution-math-chunk';const part=mathNode('math');part.setAttribute('dir','ltr');part.setAttribute('aria-hidden','true');const row=mathNode('mrow');row.append(...nodes);part.append(row);chunk.append(part);return chunk;});
+  span.replaceChildren(...chunks);
+ }
+ return body;
+}
+function numberedSolution(value){const wrap=el('div');wrap.className='solution-steps';const lines=String(value).trim().split(/\n(?=\s*[0-9]+[.)-]\s*)/);const ordinals=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];for(let i=0;i<lines.length;i++){const step=el('div');step.className='solution-step';const number=el('span',String(i+1));number.className='step-number';const body=el('div'),heading=el('strong','الخطوة '+(ordinals[i]||String(i+1)));const header=el('div');header.className='solution-step-heading';header.append(number,heading);body.append(solutionRichText(lines[i].replace(/^\s*[0-9]+[.)-]\s*/,'')));step.append(header,body);wrap.append(step);}return wrap;}
 let solutionSequence=0;
 function solutionCards(q){
  const m=q.bank_meta||q.meta||{},container=el('div');container.className='question-solutions';
@@ -36,7 +60,7 @@ function solutionCards(q){
  const buttons=[];let current=0;
  function select(i,focus=false){
   current=i;const [label,val,kind]=paths[i];buttons.forEach((b,j)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;});
-  panel.className='solution-part solution-'+kind;panel.setAttribute('aria-labelledby',buttons[i].id);panel.replaceChildren(el('h4',label),kind==='scientific'?numberedSolution(val):richText(val));if(focus)buttons[i].focus();
+  panel.className='solution-part solution-'+kind;panel.setAttribute('aria-labelledby',buttons[i].id);panel.replaceChildren(el('h4',label),kind==='scientific'?numberedSolution(val):solutionRichText(val));if(focus)buttons[i].focus();
  }
  paths.forEach(([label,,kind],i)=>{const b=el('button',label);b.type='button';b.id=uid+'-tab-'+i;b.className='solution-tab solution-tab-'+kind;b.setAttribute('role','tab');b.setAttribute('aria-controls',panel.id);b.addEventListener('click',()=>select(i));b.addEventListener('keydown',e=>{let next;if(e.key==='ArrowLeft')next=(current+1)%paths.length;else if(e.key==='ArrowRight')next=(current+paths.length-1)%paths.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=paths.length-1;else return;e.preventDefault();select(next,true);});buttons.push(b);tabs.append(b);});
  container.append(tabs,panel);select(Math.max(0,paths.findIndex(([, ,k])=>k==='mental')));return container;
@@ -68,7 +92,7 @@ async function loadNotebook(view,offset=0){
   for(const q of data.items){
    const d=el('details');d.className='notebook-item';d.append(el('summary',(names[q.subject]||q.subject)+' · '+(q.meta?.subskill||q.subskill||q.skill)));
    if(view==='mistakes')d.append(questionCard(q,null,true),el('p','إجابتك: '+choiceLetters[q.answer-1]+' · الصواب: '+choiceLetters[q.correct-1]),collapsedSolutions(q));
-   else{const rule=el('div');rule.className='solution-part solution-mental';rule.append(richText(q.mental));d.append(rule);}
+   else{const rule=el('div');rule.className='solution-part solution-mental';rule.append(solutionRichText(q.mental));d.append(rule);}
    target.append(d);
   }
   const step=view==='mistakes'?10:15;const controls=el('div');controls.className='controls';controls.append(btn('السابق',()=>loadNotebook(view,Math.max(0,offset-step)),offset===0),btn('التالي',()=>loadNotebook(view,offset+step),offset+step>=data.total));target.append(controls);
@@ -84,3 +108,4 @@ async function loadStudySummary(g,av){
  $('skills-content').replaceChildren(...(r.skills||[]).map(x=>metric((names[x.subject]||x.subject)+' · '+x.subskill,x.correct+' / '+x.total)));
  }catch(e){if(g===generation)$('guide-content').append(el('p',e.message));}
 }
+
