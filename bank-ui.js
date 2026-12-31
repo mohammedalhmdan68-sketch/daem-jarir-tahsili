@@ -26,7 +26,22 @@ function fitQuestionOptions(grid){if(!grid.isConnected||grid.dataset.fixedWide==
 function fitAllQuestionOptions(){document.querySelectorAll('.question-options-ltr').forEach(fitQuestionOptions);}
 window.addEventListener('resize',fitAllQuestionOptions,{passive:true});document.fonts?.ready.then(fitAllQuestionOptions);
 function numberedSolution(value){const wrap=el('div');wrap.className='solution-steps';const lines=String(value).trim().split(/\n(?=\s*[0-9]+[.)-]\s*)/);const ordinals=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];for(let i=0;i<lines.length;i++){const step=el('div');step.className='solution-step';const number=el('span',String(i+1));number.className='step-number';const body=el('div'),heading=el('strong','الخطوة '+(ordinals[i]||String(i+1)));body.append(heading,richText(lines[i].replace(/^\s*[0-9]+[.)-]\s*/,'')));step.append(number,body);wrap.append(step);}return wrap;}
-function solutionCards(q){const m=q.bank_meta||q.meta||{};const container=el('div');container.className='question-solutions';for(const [label,val,kind] of [['القاعدة الذهنية',m.mental,'mental'],['الحل العلمي',q.explanation,'scientific'],['الحل الإبداعي',m.creative,'creative'],['انتبه للخطأ الشائع',m.mistake,'mistake']]){if(!val?.trim())continue;const item=el('section');item.className='solution-part solution-'+kind;item.append(el('h4',label),kind==='scientific'?numberedSolution(val):richText(val));container.append(item);}return container;}
+let solutionSequence=0;
+function solutionCards(q){
+ const m=q.bank_meta||q.meta||{},container=el('div');container.className='question-solutions';
+ const paths=[['التلميح الذكي',m.hint||q.hint,'hint'],['القاعدة الذهنية',m.mental,'mental'],['الحل العلمي',q.explanation,'scientific'],['الحل الإبداعي',m.creative,'creative'],['الخطأ الشائع',m.mistake,'mistake']].filter(([,v])=>typeof v==='string'&&v.trim());
+ if(!paths.length)return container;
+ const tabs=el('div');tabs.className='solution-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','مسارات الحل');
+ const panel=el('section'),uid='solution-'+(++solutionSequence);panel.id=uid+'-panel';panel.setAttribute('role','tabpanel');panel.tabIndex=0;
+ const buttons=[];let current=0;
+ function select(i,focus=false){
+  current=i;const [label,val,kind]=paths[i];buttons.forEach((b,j)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;});
+  panel.className='solution-part solution-'+kind;panel.setAttribute('aria-labelledby',buttons[i].id);panel.replaceChildren(el('h4',label),kind==='scientific'?numberedSolution(val):richText(val));if(focus)buttons[i].focus();
+ }
+ paths.forEach(([label,,kind],i)=>{const b=el('button',label);b.type='button';b.id=uid+'-tab-'+i;b.className='solution-tab solution-tab-'+kind;b.setAttribute('role','tab');b.setAttribute('aria-controls',panel.id);b.addEventListener('click',()=>select(i));b.addEventListener('keydown',e=>{let next;if(e.key==='ArrowLeft')next=(current+1)%paths.length;else if(e.key==='ArrowRight')next=(current+paths.length-1)%paths.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=paths.length-1;else return;e.preventDefault();select(next,true);});buttons.push(b);tabs.append(b);});
+ container.append(tabs,panel);select(Math.max(0,paths.findIndex(([, ,k])=>k==='mental')));return container;
+}
+function collapsedSolutions(q,label='عرض الحلول'){const d=el('details');d.className='bank-solution-toggle';d.append(el('summary',label),solutionCards(q));return d;}
 function bankForm(target,q=null,after=()=>{}){const f=el('form');f.className='bank-form-v3';const m=q?.bank_meta||{};const fields={};function input(key,label,value='',max=300,required=true,area=false){const l=el('label',label),n=el(area?'textarea':'input');n.maxLength=max;n.required=required;n.value=value??'';if(area)n.rows=3;l.append(n);f.append(l);fields[key]=n;return n;}function select(key,label,values,value){const l=el('label',label),n=el('select');for(const [k,v] of Object.entries(values)){const o=el('option',v);o.value=k;n.append(o);}if(value)n.value=value;l.append(n);f.append(l);fields[key]=n;}
  select('subject','المادة',names,q?.subject);select('grade','الصف',bankGrades,m.grade);input('unit','الوحدة',m.unit);input('lesson','الدرس',m.lesson);input('skill','المهارة الرئيسية',q?.skill,150);input('subskill','المهارة الفرعية',m.subskill);select('difficulty','الصعوبة',bankDifficulty,m.difficulty||'medium');select('level','المستوى المعرفي',bankLevels,m.level||'apply');input('source','المصدر',m.source);const guide=el('p','للرموز الرياضية اكتب بين علامتي $، مثل $x^2$ أو $\\frac{3}{4}$ أو $\\sqrt{16}$.');guide.className='bank-math-note';f.append(guide);
  input('prompt','نص السؤال',q?.prompt,10000,true,true);let diagram=m.diagram||'';const dl=el('label','رسم السؤال (PNG / JPEG / WebP، حتى 29 KB)'),file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';dl.append(file);const imgBox=el('div');function showImage(){imgBox.replaceChildren();const img=questionDiagram(diagram);if(img)imgBox.append(img,btn('إزالة الرسم',()=>{diagram='';file.value='';showImage();}));}f.append(dl,imgBox);file.addEventListener('change',()=>{const v=file.files?.[0];if(!v)return;if(v.size>29000||!['image/png','image/jpeg','image/webp'].includes(v.type)){file.value='';msg.textContent='اختر صورة لا تتجاوز 29 KB.';return;}const fr=new FileReader();fr.onload=()=>{diagram=String(fr.result);showImage();};fr.readAsDataURL(v);});showImage();
@@ -52,7 +67,7 @@ async function loadNotebook(view,offset=0){
   if(!data.items.length){target.append(emptyState(view==='mistakes'?'لا أخطاء متبقية':'لم تظهر قواعد بعد',view==='mistakes'?'تظهر هنا أخطاؤك من آخر إجابة مكتملة لكل سؤال.':'تظهر القواعد بعد إكمال الاختبارات والتدريبات.','book'));return;}
   for(const q of data.items){
    const d=el('details');d.className='notebook-item';d.append(el('summary',(names[q.subject]||q.subject)+' · '+(q.meta?.subskill||q.subskill||q.skill)));
-   if(view==='mistakes')d.append(questionCard(q,null,true),el('p','إجابتك: '+choiceLetters[q.answer-1]+' · الصواب: '+choiceLetters[q.correct-1]),solutionCards(q));
+   if(view==='mistakes')d.append(questionCard(q,null,true),el('p','إجابتك: '+choiceLetters[q.answer-1]+' · الصواب: '+choiceLetters[q.correct-1]),collapsedSolutions(q));
    else{const rule=el('div');rule.className='solution-part solution-mental';rule.append(richText(q.mental));d.append(rule);}
    target.append(d);
   }

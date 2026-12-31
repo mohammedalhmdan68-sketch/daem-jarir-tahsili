@@ -90,3 +90,17 @@ math mtable.matrix-bracket {
 /* Separate inline Arabic wording and isolated left-to-right equations. */
 .question-rich .formula-ltr{margin-inline:.12em}
 .question-option .formula-ltr,.standalone-formula .formula-ltr,.logic-definition-label>.formula-ltr,.domain-line .formula-ltr{margin-inline:0}
+/* Compact, accessible solution paths. Only the selected panel is mounted. */
+.solution-tabs{display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
+.solution-tabs .solution-tab{flex:1 1 calc(33.333% - 6px);min-width:0;max-width:100%;min-height:42px;padding:6px 4px;font:inherit;font-size:.88rem;font-weight:700;line-height:1.35;border:1px solid var(--path-border);border-radius:9px;background:var(--path-bg);color:var(--path-ink);box-shadow:none;white-space:normal;overflow-wrap:normal}
+.solution-tab-hint{--path-bg:#edf7f1;--path-border:#c4e4d1;--path-ink:#146d4e}
+.solution-tab-mental{--path-bg:#fff5df;--path-border:#e7d4a0;--path-ink:#855e12}
+.solution-tab-scientific{--path-bg:#eaf2fb;--path-border:#c5d9eb;--path-ink:#275c85}
+.solution-tab-creative{--path-bg:#f1eaf9;--path-border:#ddcce9;--path-ink:#705194}
+.solution-tab-mistake{--path-bg:#fff0ea;--path-border:#eccfbc;--path-ink:#9a4b25}
+.solution-tabs .solution-tab[aria-selected=true]{border:2px solid var(--path-ink);background:var(--path-ink);color:white}
+.solution-tabs .solution-tab:focus-visible{outline:2px solid #163f51;outline-offset:2px}
+.solution-part.solution-hint,.question-hint{background:#edf7f1;border-inline-start:4px solid #27865d}
+.question-solutions .solution-part{min-width:0;overflow-wrap:anywhere}
+.question-solutions .solution-part h4{font-size:1rem}
+@media(max-width:380px){.solution-tabs .solution-tab{font-size:.83rem;padding-inline:3px}}
