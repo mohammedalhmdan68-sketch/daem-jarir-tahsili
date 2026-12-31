@@ -46,46 +46,25 @@ function questionCard(q,choose=null,showAnswer=false){const card=el('article');c
 function fitQuestionOptions(grid){if(!grid.isConnected||grid.dataset.fixedWide==='true'||!grid.clientWidth)return;grid.classList.remove('wide-options');const clipped=[...grid.querySelectorAll('.formula-ltr')].some(span=>span.scrollWidth>span.clientWidth+1||span.querySelector('math')?.getBoundingClientRect().width>span.clientWidth-3);if(clipped)grid.classList.add('wide-options');}
 function fitAllQuestionOptions(){document.querySelectorAll('.question-options-ltr').forEach(fitQuestionOptions);}
 
-// Keep complete mathematical terms together and wrap long solution identities at safe operators.
-function wrapMathSpan(span,force=false){
-  const math=span.querySelector('math'),label=math?.getAttribute('aria-label')||'';
-  if(!math||(!force&&label.length<24)||span.classList.contains('solution-formula-wrap'))return false;
-  const nodes=Array.from(math.firstElementChild?.children||[]);let nesting=0,absolute=false,groups=[],current=[];
-  for(const node of nodes){
-   const op=node.localName==='mo'?node.textContent:'';
-   if(op==='|'&&nesting===0)absolute=!absolute;
-   const previous=current.filter(n=>n.localName!=='mspace').at(-1);const unary=/^[+−]$/.test(op)&&previous?.localName==='mo'&&/^[=≠≤≥≈→+−×÷·,;]$/.test(previous.textContent);const breakable=nesting===0&&!absolute&&!unary&&/^[=≠≤≥≈→+−]$/.test(op)&&current.length>1&&current.at(-1)?.localName==='mspace';
-   if(breakable){current.pop();if(current.length)groups.push(current);current=[];}
-   current.push(node);
-   if(op==='('||op==='['||op==='{')nesting++;
-   if(op===')'||op===']'||op==='}')nesting=Math.max(0,nesting-1);
-  }
-  if(current.length)groups.push(current);
-  if(groups.length<2)return false;
-  span.classList.add('solution-formula-wrap');span.setAttribute('role','math');span.setAttribute('aria-label',label);
-  const chunks=groups.map(nodes=>{const chunk=el('span');chunk.className='solution-math-chunk';const part=mathNode('math');part.setAttribute('dir','ltr');part.setAttribute('aria-hidden','true');const row=mathNode('mrow');row.append(...nodes);part.append(row);chunk.append(part);return chunk;});
-  span.replaceChildren(...chunks);const next=span.nextSibling;if(next?.nodeType===3&&/^\s*\.\s*$/.test(next.textContent)&&span.closest('.solution-part, .solution-step'))next.remove();return true;
-}
-function solutionRichText(value){const body=richText(value);for(const span of body.querySelectorAll('.formula-ltr')){if(wrapMathSpan(span)){const next=span.nextSibling;if(next?.nodeType===3&&/^\s*\.\s*$/.test(next.textContent))next.remove();}}return body;}
+// Every displayed expression remains one intact MathML element.
+function solutionRichText(value){const body=richText(value);for(const span of body.querySelectorAll('.formula-ltr')){if((span.querySelector('math')?.getAttribute('aria-label')||'').length>=24)span.classList.add('solution-full-line');const next=span.nextSibling;if(next?.nodeType===3&&/^\s*\.\s*$/.test(next.textContent))next.remove();}return body;}
 
 // Fit all mathematical expressions to their actual available width, with no sideways scrolling.
 let mathFitPending=false;
 function fitAllMath(){
  mathFitPending=false;
- const initial=Array.from(document.querySelectorAll('.formula-ltr > math, .solution-math-chunk > math'));
- initial.forEach(m=>m.style.removeProperty('font-size'));
+ const all=Array.from(document.querySelectorAll('.formula-ltr > math'));
+ all.forEach(m=>{m.style.removeProperty('font-size');for(const sp of m.querySelectorAll('mspace[data-original-width]'))sp.setAttribute('width',sp.dataset.originalWidth);});
  fitAllQuestionOptions();
- for(const span of document.querySelectorAll('.formula-ltr:not(.solution-formula-wrap)')){
-  if(!span.clientWidth)continue;
-  const math=span.querySelector('math');
-  if(math){const option=span.closest('.question-option');const width=math.getBoundingClientRect().width;const wrapOption=option?.closest('.wide-options')&&width>span.clientWidth*1.4;if((!option||wrapOption)&&width>span.clientWidth+1)wrapMathSpan(span,true);}
- }
- const all=Array.from(document.querySelectorAll('.formula-ltr > math, .solution-math-chunk > math'));
  for(const math of all){
   const host=math.parentElement;if(!host?.clientWidth)continue;
   const style=getComputedStyle(host),available=host.clientWidth-parseFloat(style.paddingLeft||'0')-parseFloat(style.paddingRight||'0');
   let width=math.getBoundingClientRect().width;
   if(available<=0||width<=available+1&&host.scrollWidth<=host.clientWidth+1)continue;
+  // For long equations, reclaim a little operator spacing before reducing type size.
+  for(const sp of math.querySelectorAll('mspace[width]')){const original=sp.dataset.originalWidth||sp.getAttribute('width');if(!/^\d*\.?\d+em$/.test(original))continue;sp.dataset.originalWidth=original;sp.setAttribute('width',(parseFloat(original)*.64)+'em');}
+  width=math.getBoundingClientRect().width;
+  if(width<=available-1&&host.scrollWidth<=host.clientWidth+1)continue;
   const base=parseFloat(getComputedStyle(math).fontSize);
   if(!Number.isFinite(base)||base<=0)continue;
   const target=Math.max(1,available-2);
@@ -130,10 +109,10 @@ function bankForm(target,q=null,after=()=>{}){const f=el('form');f.className='ba
  for(let i=0;i<4;i++)input('option'+i,'الخيار '+choiceLetters[i],q?.options?.[i],2000,true,true);select('correct','الإجابة الصحيحة',Object.fromEntries(choiceLetters.map((x,i)=>[String(i+1),x])),String(q?.correct||1));input('hint','التلميح الذكي',m.hint,4000,false,true);input('mental','القاعدة الذهنية',m.mental,4000,false,true);input('explanation','الحل العلمي (رقّم كل خطوة في سطر مستقل: 1. ثم 2. ثم 3.)',q?.explanation,10000,true,true);input('creative','الحل الإبداعي',m.creative,4000,false,true);input('mistake','الخطأ الشائع',m.mistake,4000,false,true);
  function payload(){const val=k=>fields[k].value.trim();return{subject:val('subject'),skill:val('skill'),prompt:val('prompt'),options:[0,1,2,3].map(i=>val('option'+i)),correct:Number(val('correct')),explanation:val('explanation'),meta:{...Object.fromEntries(['grade','unit','lesson','subskill','difficulty','level','source','hint','mental','creative','mistake'].map(k=>[k,val(k)])),diagram},...(q?{questionId:q.id}:{})};}
  const preview=el('div'),msg=el('p');msg.setAttribute('role','status');const save=el('button','حفظ للمراجعة');save.type='submit';f.append(btn('معاينة بطاقة السؤال',()=>{const data=payload();preview.replaceChildren(questionCard(data,null,true),solutionCards(data));}),save,msg,preview);f.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{await learning(q?'bank_edit':'bank_create',payload());msg.textContent='تم حفظ المسودة. لا تظهر للطلاب حتى اعتمادها.';if(!q){f.reset();diagram='';showImage();preview.replaceChildren();}after();}catch(e){msg.textContent=e.message;}finally{save.disabled=false;}});target.replaceChildren(el('h3',q?'تعديل السؤال':'إضافة سؤال'),f);}
-function bankListV3(target){const g=generation;let seq=0;const live=()=>g===generation&&staffView==='bank'&&target.isConnected;const filters=el('div');filters.className='bank-filters-v3';function filter(label,values){const l=el('label',label),s=el('select'),all=el('option','الكل');all.value='';s.append(all);for(const [k,v] of Object.entries(values)){const o=el('option',v);o.value=k;s.append(o);}l.append(s);filters.append(l);return s;}
- const sub=filter('المادة',names),grade=filter('الصف',bankGrades),state=filter('الحالة',{draft:'مسودة',approved:'معتمد',retired:'مستبعد'});const [ql,query]=field('بحث','search');query.maxLength=100;filters.append(ql);const list=el('div'),editor=el('div');target.replaceChildren(el('h3','سجل الأسئلة والتحكيم'),filters,btn('بحث وتحديث',()=>load()),list,editor);
- async function load(offset=0){let id=++seq;list.replaceChildren(adminEmpty('جارٍ جلب الأسئلة…'));try{const r=await learning('bank_list',{offset,...(sub.value?{subject:sub.value}:{}),...(grade.value?{grade:Number(grade.value)}:{}),...(state.value?{state:state.value}:{}),...(query.value.trim()?{query:query.value.trim()}: {})});if(!live()||id!==seq)return;list.replaceChildren(el('p','عدد الأسئلة: '+r.total));if(!r.questions.length){list.append(emptyState('لا توجد أسئلة','أضف سؤالًا جديدًا أو غيّر عوامل البحث.','book'));return;}for(const q of r.questions){const article=el('article');article.className='bank-record-v3';const meta=q.bank_meta||{};const header=el('div');header.className='bank-record-heading';const no=meta.source?.match(/سؤال\s+([0-9]+)\s*$/)?.[1];header.append(el('h4',no?'السؤال '+no:'بطاقة السؤال'),badge({draft:'مسودة',approved:'معتمد',retired:'مستبعد'}[q.status],q.status==='approved'?'active':''));article.append(header,questionCard(q,null,true));const d=el('details');d.className='bank-solution-toggle';d.append(el('summary','عرض الحلول والتحكيم'),solutionCards(q));article.append(d);const actions=el('div');actions.className='controls';actions.append(btn('تعديل',()=>{bankForm(editor,q,()=>load(offset));editor.scrollIntoView({block:'start'});}));if(q.status==='draft')actions.append(btn('اعتماد السؤال',()=>review(q,'approved',offset)));if(q.status==='approved')actions.append(btn('إعادته للمراجعة',()=>review(q,'draft',offset)));if(q.status==='retired')actions.append(btn('إعادته للمراجعة',()=>review(q,'draft',offset)));article.append(actions);list.append(article);}list.append(btn('السابق',()=>load(Math.max(0,offset-20)),!offset),btn('التالي',()=>load(offset+20),offset+20>=r.total));}catch(e){if(live())list.replaceChildren(adminEmpty(e.message));}}
- async function review(q,state,offset){if(!confirm(state==='approved'?'هل تحققت من السؤال والإجابة والحل والمصدر وتوافقه مع المنهج؟':'إعادة السؤال إلى المسودة؟'))return;try{await learning('bank_review',{questionId:q.id,state});load(offset);}catch(e){list.prepend(adminEmpty(e.message));}}for(const s of [sub,grade,state])s.addEventListener('change',()=>load());load();}
+function bankListV3(target){const g=generation;let seq=0,searchTimer;const live=()=>g===generation&&staffView==='bank'&&target.isConnected;const filters=el('div');filters.className='bank-filters-v3';function filter(label,values){const l=el('label',label),s=el('select'),all=el('option','الكل');all.value='';s.append(all);for(const [k,v] of Object.entries(values)){const o=el('option',v);o.value=k;s.append(o);}l.append(s);filters.append(l);return s;}
+ const sub=filter('المادة',names),grade=filter('الصف',bankGrades),state=filter('الحالة',{draft:'مسودة',approved:'معتمد',retired:'مستبعد'});const [ql,query]=field('بحث برقم السؤال أو نصه','search');query.maxLength=100;query.placeholder='مثال: 40 أو المتباينات';filters.append(ql);const list=el('div'),editor=el('div');target.replaceChildren(el('h3','سجل الأسئلة والتحكيم'),filters,btn('بحث',()=>load()),list,editor);
+ async function load(offset=0){clearTimeout(searchTimer);let id=++seq;list.replaceChildren(adminEmpty('جارٍ جلب الأسئلة…'));try{const r=await learning('bank_list',{offset,...(sub.value?{subject:sub.value}:{}),...(grade.value?{grade:Number(grade.value)}:{}),...(state.value?{state:state.value}:{}),...(query.value.trim()?{query:query.value.trim()}: {})});if(!live()||id!==seq)return;list.replaceChildren(el('p','عدد الأسئلة: '+r.total));if(!r.questions.length){list.append(emptyState('لا توجد أسئلة','أضف سؤالًا جديدًا أو غيّر عوامل البحث.','book'));return;}for(const q of r.questions){const article=el('article');article.className='bank-record-v3';const meta=q.bank_meta||{};const header=el('div');header.className='bank-record-heading';const no=meta.source?.match(/سؤال\s+([0-9]+)\s*$/)?.[1];header.append(el('h4',no?'السؤال '+no:'بطاقة السؤال'),badge({draft:'مسودة',approved:'معتمد',retired:'مستبعد'}[q.status],q.status==='approved'?'active':''));article.append(header,questionCard(q,null,true));const d=el('details');d.className='bank-solution-toggle';d.append(el('summary','عرض الحلول والتحكيم'),solutionCards(q));article.append(d);const actions=el('div');actions.className='controls';actions.append(btn('تعديل',()=>{bankForm(editor,q,()=>load(offset));editor.scrollIntoView({block:'start'});}));if(q.status==='draft')actions.append(btn('اعتماد السؤال',()=>review(q,'approved',offset)));if(q.status==='approved')actions.append(btn('إعادته للمراجعة',()=>review(q,'draft',offset)));if(q.status==='retired')actions.append(btn('إعادته للمراجعة',()=>review(q,'draft',offset)));article.append(actions);list.append(article);}list.append(btn('السابق',()=>load(Math.max(0,offset-20)),!offset),btn('التالي',()=>load(offset+20),offset+20>=r.total));}catch(e){if(live()&&id===seq)list.replaceChildren(adminEmpty(e.message));}}
+ async function review(q,state,offset){if(!confirm(state==='approved'?'هل تحققت من السؤال والإجابة والحل والمصدر وتوافقه مع المنهج؟':'إعادة السؤال إلى المسودة؟'))return;try{await learning('bank_review',{questionId:q.id,state});load(offset);}catch(e){list.prepend(adminEmpty(e.message));}}for(const s of [sub,grade,state])s.addEventListener('change',()=>load());query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();load();}});query.addEventListener('search',()=>load());query.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(live())load();},350);});load();}
 async function bankCoverageV3(target){const g=generation;try{const r=await learning('bank_coverage');if(g!==generation||!target.isConnected)return;const rows=[];for(const k of Object.keys(names))for(const grade of ['1','2','3']){const matches=r.coverage.filter(x=>x.subject===k&&x.grade===grade);const count=state=>matches.filter(x=>x.status===state).reduce((n,x)=>n+Number(x.total),0);rows.push([names[k],bankGrades[grade],count('draft'),count('approved')]);}target.append(el('h3','التغطية حسب الصف والمادة'),reportTable(['المادة','الصف','مسودة','معتمد'],rows));}catch(e){target.append(adminEmpty(e.message));}}
 
 let notebookRequest=0;

@@ -189,3 +189,8 @@ License: bitstream-vera
 .question-rich .formula-ltr>math,.solution-math-chunk>math{flex:none;max-width:none;white-space:nowrap}
 
 .question-rich .formula-ltr:not(.solution-formula-wrap),.solution-math-chunk{padding-inline:2px}
+
+/* Single-line formulas: never divide an equation into fragments. */
+.question-rich .formula-ltr{display:inline-flex;flex-wrap:nowrap;white-space:nowrap}
+.solution-part .question-rich .solution-full-line{display:flex;width:100%;max-width:100%;justify-content:center;margin-block:3px;box-sizing:border-box}
+.question-rich .formula-ltr>math{flex:none;white-space:nowrap}
