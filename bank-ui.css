@@ -53,3 +53,8 @@
 .question-option .formula-ltr{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:3px 1px;flex-shrink:1}
 .question-option .formula-ltr::-webkit-scrollbar{display:none;width:0;height:0}
 .question-option .formula-ltr math{flex:0 0 auto}
+/* Mixed-direction logic definitions: symbol first, colon immediately to its left. */
+.logic-definition{display:flex;direction:rtl;align-items:baseline;gap:6px;min-width:0;white-space:normal;unicode-bidi:isolate}
+.logic-definition-label{display:inline-flex;flex:0 0 auto;flex-direction:row;direction:rtl;align-items:baseline;gap:1px;unicode-bidi:isolate}
+.logic-definition-label>.formula-ltr{direction:ltr;unicode-bidi:isolate;vertical-align:baseline}
+.logic-definition-statement{flex:1;min-width:0;text-align:right;white-space:normal;unicode-bidi:isolate}
