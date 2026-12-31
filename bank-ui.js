@@ -42,16 +42,14 @@ function domainParts(value){const parts=String(value??'').match(/^\s*(\$[^$\n]+\
 function optionRichText(value){const content=String(value??'');const domain=domainParts(content);if(domain){const wrap=el('div');wrap.className='question-rich domain-option';for(const text of domain){const line=el('div');line.className='domain-line';line.dir='ltr';appendRichParts(line,text);wrap.append(line);}return wrap;}const match=content.match(/^(إذا كان(?:ت)?)\s+(.+?)\s+(فإن)\s+(.+)$/s);if(!match||!match[2].includes('$')||!match[4].includes('$'))return richText(content);const wrap=el('div');wrap.className='question-rich conditional-option';wrap.dir='rtl';for(const [label,expression] of [[match[1],match[2]],[match[3],match[4]]]){const row=el('div');row.className='conditional-clause';row.dir='rtl';const text=el('span',label);text.className='conditional-label';const math=richText(expression);math.classList.add('conditional-expression');row.append(text,math);wrap.append(row);}return wrap;}
 function questionDiagram(uri){if(!uri||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(uri))return null;const img=el('img');img.className='question-diagram';img.alt='الرسم المرفق بالسؤال';img.src=uri;return img;}
 function questionCard(q,choose=null,showAnswer=false){const card=el('article');card.className='question-v3';const m=q.bank_meta||q.meta||{};const top=el('div');top.className='question-v3-top';for(const [label,value,kind] of [['المادة',names[q.subject]||q.subject||'السؤال','subject'],['الصف',bankGrades[m.grade],'grade'],['الوحدة',m.unit,'unit'],['الدرس',m.lesson,'lesson'],['المهارة',m.subskill,'skill'],['الصعوبة',bankDifficulty[m.difficulty],'difficulty'],['المستوى',bankLevels[m.level],'level']]){if(!value)continue;const chip=el('div');chip.className='question-chip chip-'+kind;chip.title=label+': '+value;chip.setAttribute('aria-label',label+': '+value);chip.append(el('span',value));top.append(chip);}card.append(top,richText(q.prompt,'question-rich question-prompt'));const img=questionDiagram(q.diagram||m.diagram);if(img)card.append(img);
- const grid=el('div');grid.className='question-options-ltr';grid.dir='rtl';if(q.options?.some(o=>domainParts(o)||String(o).length>75)){grid.classList.add('wide-options');grid.dataset.fixedWide='true';}for(let i=0;i<4;i++){const b=el(choose?'button':'div');b.className='question-option';b.dir='rtl';if(choose){b.type='button';b.disabled=!!q.feedbackOpened;b.addEventListener('click',()=>choose(i+1));b.setAttribute('aria-pressed',String(q.answer===i+1));}const letter=el('span',choiceLetters[i]);letter.className='question-letter';b.append(letter,optionRichText(q.options?.[i]||''));if(showAnswer&&i+1===q.correct)b.classList.add('question-correct');if(showAnswer&&q.answer===i+1&&q.answer!==q.correct)b.classList.add('question-wrong');grid.append(b);}card.append(grid);requestAnimationFrame(()=>fitQuestionOptions(grid));return card;}
-function fitQuestionOptions(grid){if(!grid.isConnected||grid.dataset.fixedWide==='true'||!grid.clientWidth)return;grid.classList.remove('wide-options');const clipped=[...grid.querySelectorAll('.formula-ltr')].some(span=>span.scrollWidth>span.clientWidth+2||span.querySelector('math')?.getBoundingClientRect().width>span.clientWidth+2);if(clipped)grid.classList.add('wide-options');}
+ const grid=el('div');grid.className='question-options-ltr';grid.dir='rtl';if(q.options?.some(o=>domainParts(o)||String(o).length>75)){grid.classList.add('wide-options');grid.dataset.fixedWide='true';}for(let i=0;i<4;i++){const b=el(choose?'button':'div');b.className='question-option';b.dir='rtl';if(choose){b.type='button';b.disabled=!!q.feedbackOpened;b.addEventListener('click',()=>choose(i+1));b.setAttribute('aria-pressed',String(q.answer===i+1));}const letter=el('span',choiceLetters[i]);letter.className='question-letter';b.append(letter,optionRichText(q.options?.[i]||''));if(showAnswer&&i+1===q.correct)b.classList.add('question-correct');if(showAnswer&&q.answer===i+1&&q.answer!==q.correct)b.classList.add('question-wrong');grid.append(b);}card.append(grid);scheduleMathFit();return card;}
+function fitQuestionOptions(grid){if(!grid.isConnected||grid.dataset.fixedWide==='true'||!grid.clientWidth)return;grid.classList.remove('wide-options');const clipped=[...grid.querySelectorAll('.formula-ltr')].some(span=>span.scrollWidth>span.clientWidth+1||span.querySelector('math')?.getBoundingClientRect().width>span.clientWidth-3);if(clipped)grid.classList.add('wide-options');}
 function fitAllQuestionOptions(){document.querySelectorAll('.question-options-ltr').forEach(fitQuestionOptions);}
-window.addEventListener('resize',fitAllQuestionOptions,{passive:true});document.fonts?.ready.then(fitAllQuestionOptions);
+
 // Keep complete mathematical terms together and wrap long solution identities at safe operators.
-function solutionRichText(value){
- const body=richText(value);
- for(const span of body.querySelectorAll('.formula-ltr')){
+function wrapMathSpan(span,force=false){
   const math=span.querySelector('math'),label=math?.getAttribute('aria-label')||'';
-  if(!math||label.length<24)continue;
+  if(!math||(!force&&label.length<24)||span.classList.contains('solution-formula-wrap'))return false;
   const nodes=Array.from(math.firstElementChild?.children||[]);let nesting=0,absolute=false,groups=[],current=[];
   for(const node of nodes){
    const op=node.localName==='mo'?node.textContent:'';
@@ -63,12 +61,51 @@ function solutionRichText(value){
    if(op===')'||op===']'||op==='}')nesting=Math.max(0,nesting-1);
   }
   if(current.length)groups.push(current);
-  if(groups.length<2)continue;
+  if(groups.length<2)return false;
   span.classList.add('solution-formula-wrap');span.setAttribute('role','math');span.setAttribute('aria-label',label);
   const chunks=groups.map(nodes=>{const chunk=el('span');chunk.className='solution-math-chunk';const part=mathNode('math');part.setAttribute('dir','ltr');part.setAttribute('aria-hidden','true');const row=mathNode('mrow');row.append(...nodes);part.append(row);chunk.append(part);return chunk;});
-  span.replaceChildren(...chunks);
+  span.replaceChildren(...chunks);return true;
+}
+function solutionRichText(value){const body=richText(value);for(const span of body.querySelectorAll('.formula-ltr'))wrapMathSpan(span);return body;}
+
+// Fit all mathematical expressions to their actual available width, with no sideways scrolling.
+let mathFitPending=false;
+function fitAllMath(){
+ mathFitPending=false;
+ const initial=Array.from(document.querySelectorAll('.formula-ltr > math, .solution-math-chunk > math'));
+ initial.forEach(m=>m.style.removeProperty('font-size'));
+ fitAllQuestionOptions();
+ for(const span of document.querySelectorAll('.formula-ltr:not(.solution-formula-wrap)')){
+  if(!span.clientWidth)continue;
+  const math=span.querySelector('math');
+  if(math){const option=span.closest('.question-option');const width=math.getBoundingClientRect().width;const wrapOption=option?.closest('.wide-options')&&width>span.clientWidth*1.4;if((!option||wrapOption)&&width>span.clientWidth+1)wrapMathSpan(span,true);}
  }
- return body;
+ const all=Array.from(document.querySelectorAll('.formula-ltr > math, .solution-math-chunk > math'));
+ for(const math of all){
+  const host=math.parentElement;if(!host?.clientWidth)continue;
+  const style=getComputedStyle(host),available=host.clientWidth-parseFloat(style.paddingLeft||'0')-parseFloat(style.paddingRight||'0');
+  let width=math.getBoundingClientRect().width;
+  if(available<=0||width<=available+1&&host.scrollWidth<=host.clientWidth+1)continue;
+  const base=parseFloat(getComputedStyle(math).fontSize);
+  if(!Number.isFinite(base)||base<=0)continue;
+  const target=Math.max(1,available-2);
+  let size=base*target/width;
+  math.style.fontSize=size+'px';
+  // Re-measure actual MathML geometry; large operators and nested fractions round differently.
+  for(let pass=0;pass<3;pass++){
+   width=math.getBoundingClientRect().width;if(width<=target+0.2)break;
+   size*=target/width;math.style.fontSize=size*.995+'px';
+  }
+ }
+}
+function scheduleMathFit(){if(mathFitPending)return;mathFitPending=true;requestAnimationFrame(fitAllMath);}
+window.addEventListener('resize',scheduleMathFit,{passive:true});
+document.addEventListener('toggle',scheduleMathFit,true);
+document.fonts?.ready.then(scheduleMathFit);
+if(typeof MutationObserver!=='undefined'){
+ const watch=new MutationObserver(records=>{if(records.some(record=>[...record.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('.formula-ltr, .question-options-ltr')||n.querySelector?.('.formula-ltr, .question-options-ltr')))))scheduleMathFit();});
+ const startWatch=()=>{if(document.body){watch.observe(document.body,{childList:true,subtree:true});scheduleMathFit();}};
+ if(document.body)startWatch();else document.addEventListener('DOMContentLoaded',startWatch,{once:true});
 }
 function numberedSolution(value){const wrap=el('div');wrap.className='solution-steps';const lines=String(value).trim().split(/\n(?=\s*[0-9]+[.)-]\s*)/);const ordinals=['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];for(let i=0;i<lines.length;i++){const step=el('div');step.className='solution-step';const number=el('span',String(i+1));number.className='step-number';const body=el('div'),heading=el('strong','الخطوة '+(ordinals[i]||String(i+1)));const header=el('div');header.className='solution-step-heading';header.append(number,heading);body.append(solutionRichText(lines[i].replace(/^\s*[0-9]+[.)-]\s*/,'')));step.append(header,body);wrap.append(step);}return wrap;}
 let solutionSequence=0;
