@@ -112,3 +112,8 @@ math mtable.matrix-bracket {
 .equation-pair-item{direction:ltr;unicode-bidi:isolate;max-width:100%;min-width:0}
 .equation-pair-item .formula-ltr{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .equation-pair-joined{display:inline-flex;direction:rtl;align-items:center;gap:.35em}
+
+/* Readable native MathML radicals: preserve the automatic rule length and alignment. */
+.formula-ltr math msqrt{font-size:1.18em;math-style:normal}
+.formula-ltr math msqrt msqrt{font-size:1em}
+.formula-ltr math msqrt>mfrac,.formula-ltr math msqrt>mrow>mfrac{math-style:normal}
