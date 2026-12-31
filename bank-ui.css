@@ -48,3 +48,8 @@
 .bank-record-v3>.controls{margin-top:8px;gap:6px}
 .bank-record-v3>.controls button{min-height:40px;padding:5px 12px}
 @media(max-width:380px){.bank-record-v3{padding:9px}.question-chip{padding:3px 6px;font-size:.76em}.question-option{padding:6px}.question-v3{padding:10px}}
+/* Do not show vertical scrollbars next to MathML; keep long expressions navigable. */
+.question-option>.question-rich{overflow:visible;min-width:0;padding:0}
+.question-option .formula-ltr{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:3px 1px;flex-shrink:1}
+.question-option .formula-ltr::-webkit-scrollbar{display:none;width:0;height:0}
+.question-option .formula-ltr math{flex:0 0 auto}
