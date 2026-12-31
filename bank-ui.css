@@ -58,3 +58,9 @@
 .logic-definition-label{display:inline-flex;flex:0 0 auto;flex-direction:row;direction:rtl;align-items:baseline;gap:1px;unicode-bidi:isolate}
 .logic-definition-label>.formula-ltr{direction:ltr;unicode-bidi:isolate;vertical-align:baseline}
 .logic-definition-statement{flex:1;min-width:0;text-align:right;white-space:normal;unicode-bidi:isolate}
+/* Keep logical hypotheses and conclusions aligned across all answer cards. */
+.question-option>.conditional-option{display:grid;gap:2px;white-space:normal;min-width:0;text-align:center}
+.conditional-clause{display:flex;direction:rtl;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;min-width:0;line-height:1.35}
+.conditional-label{flex:0 0 auto;white-space:nowrap}
+.conditional-expression{min-width:0;line-height:1.35;white-space:normal;text-align:center}
+.conditional-expression .formula-ltr{vertical-align:middle;padding-block:1px}
