@@ -1,0 +1,48 @@
+
+/* Mobile-first bank coverage cards: course breakdown, live counts. */
+.bank-coverage-dashboard{min-width:0;direction:rtl;color:#173d50;display:grid;gap:10px}
+.bank-coverage-dashboard *{box-sizing:border-box}
+.bank-coverage-dashboard .bank-coverage-title{font-size:1.15em;line-height:1.4;margin:0;color:#173d50}
+.bank-coverage-summary{display:flex;gap:3px;align-items:stretch;justify-content:space-between;background:linear-gradient(120deg,#123950,#0c6b68);color:#fff;border-radius:13px;padding:10px 7px;text-align:center}
+.bank-coverage-stat{flex:1;min-width:0;display:grid;gap:3px;align-content:center;padding-inline:3px}
+.bank-coverage-stat+.bank-coverage-stat{border-inline-start:1px solid #ffffff35}
+.bank-coverage-stat-value{font:700 clamp(20px,5.5vw,28px)/1.1 Arial,sans-serif;display:block;color:#fff}
+.bank-coverage-stat span{font-size:clamp(12px,3.6vw,15px);line-height:1.4;color:#e6f3f3}
+.bank-coverage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.bank-coverage-dashboard button.bank-coverage-card{display:flex;flex-direction:column;gap:8px;align-items:stretch;justify-content:flex-start;min-width:0;width:100%;max-width:none;margin:0;padding:10px;text-align:right;font:inherit;color:#173d50;background:#fff;border:1px solid #dce6e8;border-top:3px solid var(--coverage-tint);border-radius:12px;box-shadow:none;white-space:normal;transition:box-shadow .15s}
+.bank-coverage-card[aria-expanded="true"]{outline:2px solid var(--coverage-tint);outline-offset:-2px}
+.bank-coverage-card:focus-visible{outline:2px solid #0d7267;outline-offset:2px}
+.bank-coverage-math{--coverage-tint:#187667;--coverage-soft:#e6f4ed}
+.bank-coverage-physics{--coverage-tint:#265b82;--coverage-soft:#e6f0f8}
+.bank-coverage-chemistry{--coverage-tint:#8b6527;--coverage-soft:#fcf0d9}
+.bank-coverage-biology{--coverage-tint:#70548c;--coverage-soft:#f0eaf8}
+.bank-coverage-ecology{--coverage-tint:#54793c;--coverage-soft:#eaf2db;grid-column:1/-1}
+.bank-coverage-card-head{display:flex;gap:6px;align-items:center;min-width:0}
+.bank-coverage-icon{width:29px;height:29px;display:grid;place-items:center;flex:0 0 29px;color:var(--coverage-tint);background:var(--coverage-soft);border-radius:8px}
+.bank-coverage-icon svg{width:19px;height:19px}
+.bank-coverage-subject{font-weight:700;font-size:1em;color:var(--coverage-tint);line-height:1.25;min-width:0}
+.bank-coverage-total{display:flex;gap:4px;align-items:baseline;justify-content:space-between;min-width:0}
+.bank-coverage-card-value{font:700 clamp(22px,6vw,29px)/1 Arial,sans-serif;color:#173d50;flex-shrink:0}
+.bank-coverage-total>span{font-size:clamp(11px,3.3vw,14px);line-height:1.2;color:#51717c;white-space:normal}
+.bank-coverage-counts{display:grid;gap:4px}
+.bank-coverage-count{display:flex;align-items:center;justify-content:space-between;gap:4px;border-radius:6px;background:var(--coverage-soft);padding:4px 6px;min-width:0;font-size:clamp(13px,3.6vw,16px);line-height:1.35}
+.bank-coverage-count bdi{min-width:0;overflow-wrap:normal}
+.bank-coverage-count b{font:600 15px/1.4 Arial,sans-serif;flex-shrink:0}
+.bank-coverage-zero{background:#f1f4f5;color:#536b73}
+.bank-coverage-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:clamp(12px,3.4vw,14px);color:#54717a;line-height:1.4}
+.bank-coverage-foot>span:last-child{font:24px/1 Arial,sans-serif}
+.bank-coverage-eco-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bank-coverage-eco-head .bank-coverage-total{gap:6px;align-items:center}
+.bank-coverage-detail{grid-column:1/-1;padding:11px;background:#fff;border:1px solid #cddfdf;border-radius:12px;min-width:0}
+.bank-coverage-detail[hidden]{display:none}
+.bank-coverage-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.bank-coverage-detail-head h4{font-size:1em;margin:0}
+.bank-coverage-dashboard button.bank-coverage-close{font:inherit;font-size:.85em;min-width:60px;min-height:44px;padding:6px 10px;color:#125b56;background:#e7f2f1;border:0;border-radius:9px}
+.bank-coverage-details-table{border-collapse:collapse;width:100%;font-size:.85em;table-layout:auto}
+.bank-coverage-details-table th{background:#edf5f5;color:#1d565b;padding:6px;text-align:right;white-space:normal}
+.bank-coverage-details-table td{padding:7px 6px;border-bottom:1px solid #e4eeee}
+.bank-coverage-details-table th:not(:first-child),.bank-coverage-details-table td:not(:first-child){text-align:center}
+.bank-coverage-details-table b{font:600 14px/1.3 Arial,sans-serif}
+.bank-coverage-note{text-align:center;font-size:.73em;color:#52717b;margin:0;line-height:1.5}
+@media(max-width:360px){.bank-coverage-grid{gap:7px}.bank-coverage-dashboard button.bank-coverage-card{padding:8px;gap:6px}.bank-coverage-card-head{gap:5px}.bank-coverage-icon{width:25px;height:25px;flex-basis:25px}.bank-coverage-count{padding:4px}.bank-coverage-count b{font-size:14px}}
+@media(min-width:800px){.bank-coverage-dashboard{max-width:760px;margin-inline:auto}.bank-coverage-grid{gap:12px}.bank-coverage-dashboard button.bank-coverage-card{padding:15px}}
