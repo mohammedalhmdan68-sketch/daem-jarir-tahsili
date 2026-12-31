@@ -64,3 +64,5 @@
 .conditional-label{flex:0 0 auto;white-space:nowrap}
 .conditional-expression{min-width:0;line-height:1.35;white-space:normal;text-align:center}
 .conditional-expression .formula-ltr{vertical-align:middle;padding-block:1px}
+
+.question-options-ltr.wide-options{grid-template-columns:1fr}.question-v3 math mtable{font-size:.94em}
