@@ -43,3 +43,20 @@ test('student code RPC constrained',async()=>{const repo=createLearningRepositor
 test('batch roster payload is bounded and trimmed',()=>{assert.deepEqual(validate({action:'student_batch_create',classId:id,names:[' QA ','Test']}),{action:'student_batch_create',payload:{classId:id,names:['QA','Test']}});for(const names of [[],Array(41).fill('QA'),[''],[1],['x'.repeat(121)]])assert.equal(validate({action:'student_batch_create',classId:id,names}),null);});
 test('batch creation restricted to authorized staff',async()=>{for(const role of ['admin','deputy','teacher','student'])assert.equal((await invoke({role,body:{action:'student_batch_create',classId:id,names:['QA','QA2']}})).status,['admin','deputy','teacher'].includes(role)?200:403);});
 test('class-filtered directory validates UUID and preserves scope parameter',()=>{assert.equal(validate({action:'staff_directory',classId:'bad'}),null);assert.deepEqual(validate({action:'staff_directory',classId:id,offset:0,query:'QA'}),{action:'staff_directory',payload:{classId:id,offset:0,query:'QA'}});});
+
+test('bank list accepts only known course with matching subject and grade',()=>{
+ for(const [course,subject,grade] of [['الأحياء 1','biology',1],['الأحياء 2-1','biology',2],['الأحياء 2-2','biology',2],['علم البيئة','ecology',1]]){
+ const body={action:'bank_list',subject,grade,course,offset:20,query:'1685',state:'approved'};
+ const {action,...payload}=body;assert.deepEqual(validate(body),{action,payload});
+ assert.equal(validate({...body,subject:'math'}),null);assert.equal(validate({...body,grade:3}),null);
+ }
+ assert.equal(validate({action:'bank_list',subject:'biology',course:'invalid'}),null);
+ assert.equal(validate({action:'bank_list',course:'الأحياء 2-2'}),null);
+ assert.equal(validate({action:'status',course:'الأحياء 2-2'}),null);
+ assert.deepEqual(validate({action:'bank_list',subject:'physics',grade:2,offset:0}),{action:'bank_list',payload:{subject:'physics',grade:2,offset:0}});
+});
+test('bank course pagination remains restricted to staff',async()=>{
+ const body={action:'bank_list',subject:'biology',grade:2,course:'الأحياء 2-2',offset:20};
+ assert.equal((await invoke({body,role:'student'})).status,403);
+ for(const role of ['admin','deputy','teacher']){assert.equal((await invoke({role,body})).status,200);assert.deepEqual(executed,[id,'bank_list',{subject:'biology',grade:2,course:'الأحياء 2-2',offset:20}]);}
+});
