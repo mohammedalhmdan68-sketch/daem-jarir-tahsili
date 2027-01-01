@@ -6,7 +6,7 @@ const bankLevels={understand:'فهم',apply:'تطبيق',analyze:'تحليل',re
 const mathNS='http://www.w3.org/1998/Math/MathML';
 function mathNode(tag,t){const n=document.createElementNS(mathNS,tag);if(t!==undefined)n.textContent=t;return n;}
 function formulaToken(token){if(token==='-')token='−';if(token==='¬'||token==='~')token='∼';if(/^[A-Za-zα-ωΑ-Ωℝℕℤℚℂ]$/u.test(token)){const n=mathNode('mi',token);if(/[ℝℕℤℚℂ]/u.test(token))n.setAttribute('mathvariant','normal');return n;}const operator=mathNode('mo',token);if(token==='∫'){operator.setAttribute('largeop','true');operator.setAttribute('movablelimits','false');}if(token==='′'){operator.setAttribute('lspace','0em');operator.setAttribute('rspace','0em');}if(/^[()\[\]]$/.test(token))operator.setAttribute('stretchy','false');return operator;}
-function mathSpacing(r,node,previous,equationSeparator=false){const op=node.localName==='mo'?node.textContent:null;if(!op){const matrix=node.classList.contains('matrix-group');const gap=matrix && previous === 'matrix' ? 0.42 : ((matrix && previous === 'term') || (!matrix && previous === 'matrix')) ? 0.20 : previous==='function' ? .16 : node.classList.contains('math-function')&&['term','°',')',']'].includes(previous) ? .24 : 0;if(gap){const space=mathNode('mspace');space.setAttribute('width',gap+'em');r.append(space);}r.append(node);return;}const relations=/^[=≠≤≥<>≈≡∝∈∉⊂⊆⊥∥≅→↔⇒⇔∣]$/u;const binary=/^[+−±×÷·∧∨∪∩]$/u;const prefix=(!previous||/^[([{,;:=≠≤≥<>≈≡∈∉+−±×÷·∧∨∪∩→↔⇒⇔]$/u.test(previous));let left=0,right=0;if(relations.test(op)){left=right=.21;}else if(binary.test(op)){if(!(/[+−±]/u.test(op)&&prefix))left=right=.16;}else if(op===','||op===';'){right=equationSeparator?.38:.25;}else if(op===':'){right=.12;}else if(op==='∼'){right=.03;node.setAttribute('form','prefix');}node.setAttribute('lspace','0em');node.setAttribute('rspace','0em');const space=w=>{const n=mathNode('mspace');n.setAttribute('width',w+'em');return n;};if(left)r.append(space(left));r.append(node);if(right)r.append(space(right));}
+function mathSpacing(r,node,previous,equationSeparator=false){const op=node.localName==='mo'?node.textContent:null;if(!op){const matrix=node.classList.contains('matrix-group');const gap=matrix && previous === 'matrix' ? 0.42 : ((matrix && previous === 'term') || (!matrix && previous === 'matrix')) ? 0.20 : previous==='function' ? .16 : node.classList.contains('math-function')&&['term','°',')',']'].includes(previous) ? .24 : 0;if(gap){const space=mathNode('mspace');space.setAttribute('width',gap+'em');r.append(space);}r.append(node);return;}const relations=/^[=≠≤≥<>≈≡∝∈∉⊂⊆⊥∥≅→↔⇌←⇒⇔∣]$/u;const binary=/^[+−±×÷·∧∨∪∩]$/u;const prefix=(!previous||/^[([{,;:=≠≤≥<>≈≡∈∉+−±×÷·∧∨∪∩→↔⇌←⇒⇔]$/u.test(previous));let left=0,right=0;if(relations.test(op)){left=right=.21;}else if(binary.test(op)){if(!(/[+−±]/u.test(op)&&prefix))left=right=.16;}else if(op===','||op===';'){right=equationSeparator?.38:.25;}else if(op===':'){right=.12;}else if(op==='∼'){right=.03;node.setAttribute('form','prefix');}node.setAttribute('lspace','0em');node.setAttribute('rspace','0em');const space=w=>{const n=mathNode('mspace');n.setAttribute('width',w+'em');return n;};if(left)r.append(space(left));r.append(node);if(right)r.append(space(right));}
 // Group matched fences around their own content so fractions stretch their brackets,
  // without stretching ordinary function parentheses to the height of neighboring terms.
 function groupMathFences(r){
@@ -29,8 +29,9 @@ function groupMathFences(r){
  r.replaceChildren(...stack[0].nodes);return r;
 }
 function renderFormula(source){
+ source=normalizeEquationArrows(source);
  const math=mathNode('math');math.setAttribute('dir','ltr');math.setAttribute('aria-label',source.replace(/¬/g,'∼'));let i=0;
- const commands={times:'×',cdot:'·',div:'÷',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞',pi:'π',theta:'θ',alpha:'α',beta:'β',Delta:'Δ',circ:'°',angle:'∠',parallel:'∥',perp:'⊥',to:'→',rightarrow:'→',equiv:'≡',approx:'≈',sum:'∑',int:'∫',ldots:'…',sim:'∼',neg:'∼',lnot:'∼'};
+ const commands={times:'×',cdot:'·',div:'÷',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞',pi:'π',theta:'θ',alpha:'α',beta:'β',Delta:'Δ',circ:'°',angle:'∠',parallel:'∥',perp:'⊥',to:'→',rightarrow:'→',leftarrow:'←',leftrightarrow:'↔',rightleftharpoons:'⇌',rightleftarrows:'⇄',equiv:'≡',approx:'≈',sum:'∑',int:'∫',ldots:'…',sim:'∼',neg:'∼',lnot:'∼'};
  function atom(depth,grouped=false){if(depth>20||i>=source.length)return mathNode('mrow');
   // The empty TeX base in nuclear notation is a prescript marker, not an empty set.
   // Match only paired scripts immediately followed by an element/placeholder symbol.
@@ -47,7 +48,43 @@ function renderFormula(source){
  function row(end='',depth=0,setBody=false){const r=mathNode('mrow');let previous=null;if(depth>20)return r;while(i<source.length){if(end&&source[i]===end){i++;break;}if(/\s/.test(source[i])){i++;continue;}const start=i;let a=atom(depth);if(i===start)break;if(setBody&&a.localName==='mo'&&a.textContent==='|'){a=formulaToken('∣');setBody=false;}let sub=null,sup=null;while(i<source.length&&['_','^'].includes(source[i])){const op=source[i++];const v=atom(depth+1,true);if(op==='^')sup=v;else sub=v;}if(sub||sup){const isLim=a.localName==='mi'&&a.textContent==='lim';const b=mathNode(isLim&&sub&&!sup?'munder':sub&&sup?'msubsup':sub?'msub':'msup');b.append(a,...(sub?[sub]:[]),...(sup?[sup]:[]));if(a.classList.contains('math-function'))b.classList.add('math-function');a=b;}const equationSeparator=a.localName==='mo'&&a.textContent===','&&r.textContent.includes('=')&&/^\s*[A-Za-z]\s*=/.test(source.slice(i));mathSpacing(r,a,previous,equationSeparator);previous=a.localName==='mo'?a.textContent:a.classList.contains('matrix-group')?'matrix':a.classList.contains('math-function')?'function':'term';}return groupMathFences(r);}
  math.append(row());return math;
 }
-function appendRichParts(n,value){const parts=String(value??'').split(/(\$[^$\n]{1,1000}\$)/g);for(const p of parts){if(p.startsWith('$')&&p.endsWith('$')&&p.length>2){const span=el('span');span.className='formula-ltr';span.dir='ltr';span.append(renderFormula(p.slice(1,-1)));n.append(span);}else n.append(document.createTextNode(p));}}
+// Keep a pair of prose-level fences and its formula in one LTR MathML box.
+function normalizeEquationArrows(value){
+ return value.replace(/<\s*[-−–—]+\s*>/g,'↔').replace(/[-−–—]+\s*>/g,'→');
+}
+function appendRichParts(n,value){
+ const parts=String(value??'').split(/(\$[^$\n]{1,1000}\$)/g);
+ const enclosed=new Set();
+ for(let i=1;i<parts.length;i+=2){
+  const open=parts[i-1].match(/([(\[])[ \t]*$/);
+  const close=parts[i+1].match(/^[ \t]*([)\]])/);
+  if(!open||!close||({ '(':')','[':']' })[open[1]]!==close[1])continue;
+  parts[i-1]=parts[i-1].slice(0,-open[0].length);
+  parts[i+1]=parts[i+1].slice(close[0].length);
+  let body=open[1]+parts[i].slice(1,-1)+close[1];
+  // A directly attached numeric coefficient, e.g. 2($+1$), belongs to the expression.
+  const coefficient=parts[i-1].match(/(?:^|[^A-Za-z0-9_.])(\d+(?:\.\d+)?)$/);
+  if(coefficient){body=coefficient[1]+body;parts[i-1]=parts[i-1].slice(0,-coefficient[1].length);}
+  parts[i]='$'+body+'$';enclosed.add(i);
+ }
+ const appendFormula=source=>{const span=el('span');span.className='formula-ltr';span.dir='ltr';span.append(renderFormula(source));n.append(span);};
+ const appendPlain=source=>{
+  // Isolate literal abbreviations such as (STP) as well, without changing Arabic prose.
+  const chunks=normalizeEquationArrows(source).split(/(\([A-Z][A-Z0-9]{1,11}\)|\[[A-Z][A-Z0-9]{1,11}\])/g);
+  chunks.forEach((chunk,i)=>{if(i%2)appendFormula('\\chem{'+chunk+'}');else if(chunk)n.append(document.createTextNode(chunk));});
+ };
+ for(let i=0;i<parts.length;i++){
+  if(i%2===0){appendPlain(parts[i]);continue;}
+  let body=parts[i].slice(1,-1);
+  // Keep an attached phase marker or an arrow between formula spans in the same LTR run.
+  while(i+2<parts.length){
+   const connector=normalizeEquationArrows(parts[i+1]);
+   if(!(connector===''&&enclosed.has(i+2))&&!/^[ \t]*[→↔⇌⇒⇔][ \t]*$/.test(connector))break;
+   body+=connector+parts[i+2].slice(1,-1);i+=2;
+  }
+  appendFormula(body);
+ }
+}
 function richText(value,cls='question-rich'){const n=el('div');n.className=cls;const content=String(value??'');const lines=content.split('\n');if(cls==='question-rich question-prompt'&&lines.length>1&&/^\s*\$[^$]+\$\s*[؟?]\s*$/.test(lines.at(-1))){lines[lines.length-1]=lines.at(-1).replace(/[؟?]\s*$/,'').trim();lines[lines.length-2]=lines.at(-2).trimEnd().replace(/[:：]$/,'')+'؟';}const definition=/^\$([A-Za-z]):\$\s*(.+)$/;if(lines.some(line=>definition.test(line))){for(const line of lines){const match=line.match(definition);if(!match){const row=el('div');appendRichParts(row,line);n.append(row);continue;}const row=el('div');row.className='logic-definition';row.dir='rtl';const label=el('span');label.className='logic-definition-label';label.dir='rtl';appendRichParts(label,'$'+match[1]+'$');label.append(el('span',':'));const statement=el('span');statement.className='logic-definition-statement';statement.dir='rtl';appendRichParts(statement,match[2]);row.append(label,statement);n.append(row);}return n;}const equationPair=cls==='question-rich question-prompt'&&content.match(/^(إذا كان(?:ت)?)\s+(\$[^$\n]+\$)\s*[,،]\s*و\s*(\$[^$\n]+\$)\s*[,،]?\s*(ف(?:أوجد|جد|ما).+)$/u);if(equationPair){const lead=el('div',equationPair[1]+':'),pair=el('div');pair.className='equation-pair';pair.dir='rtl';for(const [index,exp] of [equationPair[2],equationPair[3]].entries()){const unit=el('div');unit.className='equation-pair-item';if(index===1){unit.classList.add('equation-pair-joined');unit.dir='rtl';unit.append(el('span','و'));}appendRichParts(unit,exp);pair.append(unit);}const request=el('div');appendRichParts(request,equationPair[4]);n.append(lead,pair,request);return n;}if(lines.length>1){for(const line of lines){const row=el('div');if(/^\s*\$[^$]+\$\s*$/.test(line))row.className='standalone-formula';appendRichParts(row,line);n.append(row);}return n;}appendRichParts(n,content);return n;}
 function domainParts(value){const parts=String(value??'').match(/^\s*(\$[^$\n]+\$)\s*[,،]\s*(\$[^$\n]+\$)\s*$/);return parts&&/[∈∉≠]/.test(parts[2])?parts.slice(1):null;}
 function optionRichText(value){const content=String(value??'');const domain=domainParts(content);if(domain){const wrap=el('div');wrap.className='question-rich domain-option';for(const text of domain){const line=el('div');line.className='domain-line';line.dir='ltr';appendRichParts(line,text);wrap.append(line);}return wrap;}const match=content.match(/^(إذا كان(?:ت)?)\s+(.+?)\s+(فإن)\s+(.+)$/s);if(!match||!match[2].includes('$')||!match[4].includes('$'))return richText(content);const wrap=el('div');wrap.className='question-rich conditional-option';wrap.dir='rtl';for(const [label,expression] of [[match[1],match[2]],[match[3],match[4]]]){const row=el('div');row.className='conditional-clause';row.dir='rtl';const text=el('span',label);text.className='conditional-label';const math=richText(expression);math.classList.add('conditional-expression');row.append(text,math);wrap.append(row);}return wrap;}
@@ -57,7 +94,7 @@ const bioCourse22=new Set(['الجهاز الهيكلي والجهاز العض�
 function bankCourse(subject,m){if(subject==='ecology')return 'علم البيئة';if(subject!=='biology')return '';if(String(m.grade)==='1')return 'الأحياء 1';if(bioCourse21.has(m.unit))return 'الأحياء 2-1';if(bioCourse22.has(m.unit))return 'الأحياء 2-2';return 'الأحياء';}
 function bankCardChips(q,m){const base=[['المهارة',m.subskill,'skill'],['الصعوبة',bankDifficulty[m.difficulty],'difficulty'],['المستوى',bankLevels[m.level],'level']];const course=bankCourse(q.subject,m);return course?[['المقرر',course,'subject'],['الفصل',m.unit,'unit'],...base]:[['المادة',names[q.subject]||q.subject||'السؤال','subject'],['الصف',bankGrades[m.grade],'grade'],['الوحدة',m.unit,'unit'],['الدرس',m.lesson,'lesson'],...base];}
 function questionCard(q,choose=null,showAnswer=false){const card=el('article');card.className='question-v3';const m=q.bank_meta||q.meta||{};const top=el('div');top.className='question-v3-top';for(const [label,value,kind] of bankCardChips(q,m)){if(!value)continue;const chip=el('div');chip.className='question-chip chip-'+kind;chip.title=label+': '+value;chip.setAttribute('aria-label',label+': '+value);chip.append(el('span',value));top.append(chip);}card.append(top,richText(q.prompt,'question-rich question-prompt'));const img=questionDiagram(q.diagram||m.diagram);if(img)card.append(img);
- const grid=el('div');grid.className='question-options-ltr';grid.dir='rtl';if(q.options?.some(o=>domainParts(o)||String(o).length>75||(/\\chem\{/.test(String(o))&&String(o).includes('→')))){grid.classList.add('wide-options');grid.dataset.fixedWide='true';}for(let i=0;i<4;i++){const b=el(choose?'button':'div');b.className='question-option';b.dir='rtl';if(choose){b.type='button';b.disabled=!!q.feedbackOpened;b.addEventListener('click',()=>choose(i+1));b.setAttribute('aria-pressed',String(q.answer===i+1));}const letter=el('span',choiceLetters[i]);letter.className='question-letter';b.append(letter,optionRichText(q.options?.[i]||''));if(showAnswer&&i+1===q.correct)b.classList.add('question-correct');if(showAnswer&&q.answer===i+1&&q.answer!==q.correct)b.classList.add('question-wrong');grid.append(b);}card.append(grid);scheduleMathFit();return card;}
+ const grid=el('div');grid.className='question-options-ltr';grid.dir='rtl';if(q.options?.some(o=>domainParts(o)||String(o).length>75||(/\\chem\{/.test(String(o))&&/[→↔⇌←]/.test(normalizeEquationArrows(String(o)))))){grid.classList.add('wide-options');grid.dataset.fixedWide='true';}for(let i=0;i<4;i++){const b=el(choose?'button':'div');b.className='question-option';b.dir='rtl';if(choose){b.type='button';b.disabled=!!q.feedbackOpened;b.addEventListener('click',()=>choose(i+1));b.setAttribute('aria-pressed',String(q.answer===i+1));}const letter=el('span',choiceLetters[i]);letter.className='question-letter';b.append(letter,optionRichText(q.options?.[i]||''));if(showAnswer&&i+1===q.correct)b.classList.add('question-correct');if(showAnswer&&q.answer===i+1&&q.answer!==q.correct)b.classList.add('question-wrong');grid.append(b);}card.append(grid);scheduleMathFit();return card;}
 function fitQuestionOptions(grid){if(!grid.isConnected||grid.dataset.fixedWide==='true'||!grid.clientWidth)return;grid.classList.remove('wide-options');const clipped=[...grid.querySelectorAll('.formula-ltr')].some(span=>span.scrollWidth>span.clientWidth+1||span.querySelector('math')?.getBoundingClientRect().width>span.clientWidth-3);if(clipped)grid.classList.add('wide-options');}
 function fitAllQuestionOptions(){document.querySelectorAll('.question-options-ltr').forEach(fitQuestionOptions);}
 
