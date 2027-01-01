@@ -1,0 +1,63 @@
+/* Phase 56: compact guidance and learning journey, scoped to the student and mentor views. */
+#student-area .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:.7rem 0;padding:6px}
+#student-area .tabs button{min-width:0;white-space:normal;line-height:1.27;min-height:43px;margin:0;padding:7px 5px;font-size:.94rem}
+#student-area .tabs button[data-panel="guide"]{grid-column:span 2}
+#student-area .tabs button[aria-pressed="true"]{background:#12485a;color:white}
+#student-area .view>h2{margin:.45rem 0 .55rem;font-size:1.55rem;line-height:1.35}
+#student-area .return-link{min-height:40px;padding:4px 10px;background:#e7f2ee;border:1px solid #d0e4dd;border-radius:9px;font-size:.93rem;color:#116a5d}
+#student-area .journey{gap:10px}
+#student-area .journey .stage{min-width:0;border-radius:13px;padding:12px!important;gap:4px;justify-content:flex-start}
+#student-area .journey .stage .num{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;margin:0;font-size:1rem}
+#student-area .journey .stage h3{font-size:1.13rem;margin:0;line-height:1.35}
+#student-area .journey .stage p{margin:0;line-height:1.35;font-size:.92rem}
+#student-area .journey .state{display:block;font-size:.84rem;margin:3px 0;line-height:1.35}
+#student-area .journey .stage button{padding:5px 6px;margin-top:auto;font-size:.92rem;line-height:1.3;min-height:40px}
+#student-area #journey-subjects .subject-card{gap:0;padding:9px!important}
+#student-area #journey-subjects .subject-card h3{margin:2px 0}
+#student-area #journey-subjects .subject-card p{margin:2px 0}
+#student-area .jr56-content{display:grid;gap:11px;min-width:0}
+#student-area .jr56-content h3,#staff-area .jr56-admin-summary strong{margin:0;line-height:1.3}
+.jr56-icon{display:grid;place-items:center;flex:none;width:37px;height:37px;border-radius:10px;background:#e2f0ea;color:#136b60}
+.jr56-icon svg{width:23px;height:23px}
+.jr56-guide-hero{display:grid;gap:9px;min-width:0;background:linear-gradient(120deg,#103b58,#11756a);color:#fff;border:1px solid #196d69;border-radius:16px;padding:16px;box-shadow:0 4px 16px #123f4f16}
+#student-area .jr56-guide-hero h3{font-size:1.52rem;color:#fff}
+.jr56-guide-lead{display:flex;align-items:center;gap:8px;font-size:.89rem;color:#d9eee8}
+.jr56-guide-lead .jr56-icon{background:#ffffff18;border:1px solid #ffffff35;color:#ffdda4}
+.jr56-guide-hero p{margin:0;color:#eef9f6;line-height:1.45}
+.jr56-focus{padding:8px 10px;border:1px solid #ffffff33;background:#ffffff13;border-radius:9px;line-height:1.4;overflow-wrap:anywhere;color:white}
+.jr56-panel,.jr56-empty,.jr56-skill-group{display:grid;gap:9px;min-width:0;padding:13px;background:white;border:1px solid #dce7e7;border-radius:13px;box-shadow:0 3px 10px #103b5807}
+.jr56-empty{justify-items:center;text-align:center;padding:18px 13px}
+.jr56-empty p{margin:0;color:#63777e;line-height:1.45}
+.jr56-empty .jr56-icon{width:48px;height:48px}
+.jr56-empty .jr56-icon svg{width:29px;height:29px}
+.jr56-actions,.jr56-score-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
+button.jr56-action{min-width:0;display:flex;align-items:center;gap:8px;text-align:start;padding:9px;min-height:64px;border:1px solid #d5e5e0;border-radius:12px;background:#fff;color:#154759;box-shadow:none;margin:0;white-space:normal}
+button.jr56-action .jr56-action-copy{min-width:0;display:grid;gap:2px;line-height:1.35;overflow-wrap:anywhere}
+button.jr56-action strong{font-size:1rem;font-weight:700;color:inherit}
+button.jr56-action small{font-size:.83rem;color:#526c76;font-weight:400}
+button.jr56-action:disabled{opacity:.65}
+.jr56-guide-hero button.jr56-action{width:100%;border-color:#a8d6c7;background:#fff}
+.jr56-actions button.jr56-action:nth-child(2) .jr56-icon{background:#f6ecd7;color:#8a672a}
+.jr56-score{min-width:0;display:grid;gap:5px;border:1px solid #e0e8e9;background:#fafcfc;padding:9px;border-radius:10px}
+.jr56-score-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px;line-height:1.35;min-width:0}
+.jr56-score-head strong{font-size:.96rem;min-width:0;overflow-wrap:anywhere}
+.jr56-score-head b{font-family:Georgia,serif;font-size:.97rem;direction:ltr;flex:none;color:var(--subject,#126e66)}
+.jr56-score progress{display:block;width:100%;height:7px;border:0;border-radius:7px;accent-color:var(--subject,#147d68)}
+.jr56-score small{line-height:1.3;color:#5d7078;font-size:.84rem}
+.jr56-score.unmeasured{justify-content:start;align-content:center;background:#f5f7f8}
+.jr56-filter{display:flex;align-items:center;gap:10px;margin:0;background:white;border:1px solid #dbe6e7;border-radius:11px;padding:9px}
+.jr56-filter label{margin:0;flex:none}
+.jr56-filter select{min-width:0;flex:1;font:inherit;padding:5px 8px;border:1px solid #d8e5e4;border-radius:7px;color:var(--ink);background:white}
+.jr56-skill-groups{display:grid;gap:10px}
+.jr56-skill-group .jr56-score{background:#fff}
+.jr56-group-heading,.jr56-admin-summary{display:flex;align-items:center;gap:9px}
+.jr56-note{font-size:.94rem;line-height:1.4;color:#6b6c5d;background:#f8f2e5;padding:8px 11px;border-radius:9px;margin:0}
+#staff-area .jr56-admin-summary{margin:0 0 10px}
+#staff-area .jr56-actions .jr56-action{min-height:83px}
+#staff-area .jr56-actions .jr56-action-copy strong{font-size:1.11rem}
+#student-area #practice-content{padding:0;background:transparent;border:0;box-shadow:none;display:grid;gap:9px}
+#student-area #achievements-content>article{display:flex;justify-content:space-between;align-items:center;padding:11px;border:1px solid #dbe8e3;border-radius:10px;background:#eaf4ef}
+#student-area #achievements-content>article strong{font-size:1.5rem;color:#12665c}
+@media(min-width:850px){#student-area .tabs{grid-template-columns:repeat(8,minmax(0,1fr))}#student-area .jr56-score-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:400px){#student-area .tabs button{font-size:.84rem;padding:5px 3px}.jr56-actions button.jr56-action{gap:5px;padding:7px;min-height:67px}.jr56-actions .jr56-icon{width:31px;height:31px}.jr56-actions .jr56-icon svg{width:20px;height:20px}.jr56-actions button.jr56-action strong{font-size:.92rem}.jr56-actions button.jr56-action small{font-size:.79rem}.jr56-guide-hero{padding:12px}.jr56-score{padding:7px}}
+@media(max-width:320px){.jr56-actions{grid-template-columns:1fr}#student-area .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
