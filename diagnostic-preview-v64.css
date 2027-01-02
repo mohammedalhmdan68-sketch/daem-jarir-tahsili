@@ -1,0 +1,23 @@
+#staff-area .diagnostic-preview-content,#staff-area .diagnostic-preview-body{display:grid;gap:10px;min-width:0;max-width:100%}
+#staff-area .diagnostic-preview-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:8px;background:#fff;border:1px solid #dce7e8;border-radius:12px}
+#staff-area .diagnostic-preview-summary>div{display:grid;gap:3px;justify-items:center;padding:10px 3px;background:#f0f5f6;border-radius:9px;color:#284e61;min-width:0}
+#staff-area .diagnostic-preview-summary strong{font-size:1.55rem;color:#153e57;line-height:1.3}
+#staff-area .diagnostic-preview-summary span{font-size:.95rem;line-height:1.3}
+#staff-area .jr54-exams .diagnostic-preview-open{width:100%;margin:0;padding:11px 10px;min-height:49px;background:#e0f1eb;border:1px solid #c9e4da;color:#106a5b;border-radius:11px;font-weight:700;box-shadow:none}
+#staff-area .jr54-exams .diagnostic-preview-open:disabled{opacity:.6}
+#staff-area .diagnostic-preview-specs{margin:0;min-width:0;background:#fff;border:1px solid #dce7e8;border-radius:11px;padding:0;overflow:hidden}
+#staff-area .diagnostic-preview-specs>summary{padding:12px;cursor:pointer;color:#164c55;font-weight:700;line-height:1.35}
+#staff-area .diagnostic-preview-specs>.jr54-settings{margin:0 8px;border:0;border-top:1px solid #e6edee;border-radius:0}
+#staff-area .diagnostic-preview-specs>.jr54-detail-note{padding:8px 12px}
+#staff-area .diagnostic-preview-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+#staff-area .jr54-exams .diagnostic-preview-toolbar button{margin:0;width:100%;min-width:0;min-height:44px;border-radius:9px;padding:7px 4px;font-size:.95rem;white-space:normal;line-height:1.3}
+#staff-area .diagnostic-preview-back{background:#fff;color:#174c59;border:1px solid #d5e4e6}
+#staff-area .diagnostic-preview-generate{background:#126d60;color:#fff;border:1px solid #126d60}
+#staff-area .diagnostic-preview-status{margin:0;color:#58727d;font-size:.9rem;line-height:1.35}
+#staff-area .diagnostic-preview-question-head{display:flex;justify-content:space-between;gap:6px;min-width:0;align-items:center;color:#19445c}
+#staff-area .diagnostic-preview-subject{padding:4px 8px;border-radius:7px;background:#e5f1ed;color:#14695d;font-size:.9rem}
+#staff-area .diagnostic-preview-picker{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px;align-items:center;min-width:0}
+#staff-area .jr54-exams .diagnostic-preview-picker button,#staff-area .jr54-exams .diagnostic-preview-answer{margin:0;padding:7px 9px;border:1px solid #cfdfdf;background:#fff;color:#176157;border-radius:8px;min-height:40px;font-size:.94rem;box-shadow:none}
+#staff-area .diagnostic-preview-picker select{width:100%;min-width:0;padding:6px 5px;min-height:40px}
+#staff-area .diagnostic-preview-body>.question-v3{max-width:100%;min-width:0;box-sizing:border-box}
+#staff-area .diagnostic-preview-answer{justify-self:end}
