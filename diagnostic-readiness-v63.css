@@ -1,0 +1,62 @@
+/* Compact diagnostic availability — isolated from subject performance cards. */
+#staff-area .diagnostic-readiness-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%;min-width:0;align-items:stretch}
+#staff-area .diagnostic-readiness-card{--subject:#235d97;--tint:#e8f0fc;display:grid;grid-template-rows:1fr auto auto;gap:7px;min-width:0;width:100%;min-height:106px;margin:0;padding:9px 10px;border:1px solid #dbe6e8;border-top:3px solid var(--subject);border-radius:12px;background:#fff;color:#15384b;box-shadow:0 2px 4px #193e5507;cursor:pointer;text-align:start;box-sizing:border-box;align-content:start}
+#staff-area .diagnostic-readiness-card.subject-math{--subject:#235d97;--tint:#e8f0fc}
+#staff-area .diagnostic-readiness-card.subject-physics{--subject:#694e9a;--tint:#f0eafa}
+#staff-area .diagnostic-readiness-card.subject-chemistry{--subject:#9b6529;--tint:#fbf0df}
+#staff-area .diagnostic-readiness-card.subject-biology{--subject:#11766d;--tint:#e3f2ed}
+#staff-area .diagnostic-readiness-card.subject-ecology{--subject:#476e37;--tint:#e9f2e3;grid-column:1/-1}
+#staff-area .diagnostic-readiness-head{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+#staff-area .diagnostic-readiness-subject{display:flex;align-items:center;gap:5px;min-width:0;flex:1}
+#staff-area .diagnostic-readiness-subject strong{font-family:inherit;font-size:1rem;line-height:1.25;color:#163c51;min-width:0;overflow-wrap:normal}
+#staff-area .diagnostic-readiness-icon{display:grid;place-items:center;width:27px;height:27px;flex:none;border-radius:7px;color:var(--subject);background:var(--tint)}
+#staff-area .diagnostic-readiness-icon svg{width:18px;height:18px}
+#staff-area .diagnostic-readiness-percent{font:700 .94rem/1.25 system-ui,sans-serif;color:var(--subject);white-space:nowrap;flex:none}
+#staff-area .diagnostic-readiness-progress{display:block;appearance:none;-webkit-appearance:none;width:100%;height:8px;border:0;border-radius:999px;overflow:hidden;background:#edf2f4;accent-color:var(--subject)}
+#staff-area .diagnostic-readiness-progress::-webkit-progress-bar{background:#edf2f4;border-radius:999px}
+#staff-area .diagnostic-readiness-progress::-webkit-progress-value{background:var(--subject);border-radius:999px}
+#staff-area .diagnostic-readiness-progress::-moz-progress-bar{background:var(--subject);border-radius:999px}
+#staff-area .diagnostic-readiness-foot{display:flex;justify-content:space-between;align-items:center;gap:4px;color:#526d78;font-size:.91rem;font-weight:400;line-height:1.35;min-width:0}
+#staff-area .diagnostic-readiness-chevron{font:700 1rem system-ui,sans-serif;color:var(--subject);flex:none;transition:transform .15s}
+#staff-area .diagnostic-readiness-card[aria-expanded="true"]{outline:2px solid var(--subject);outline-offset:-2px;background:var(--tint)}
+#staff-area .diagnostic-readiness-card[aria-expanded="true"] .diagnostic-readiness-chevron{transform:rotate(180deg)}
+#staff-area .diagnostic-readiness-card:focus-visible,#staff-area .diagnostic-readiness-close:focus-visible{outline:2px solid #1b6e9e;outline-offset:2px}
+#staff-area .diagnostic-readiness-details{grid-column:1/-1;min-width:0;border:1px solid #d9e7e6;border-radius:12px;padding:10px 12px;background:#f7fbfa}
+#staff-area .diagnostic-readiness-details[hidden]{display:none!important}
+#staff-area .diagnostic-readiness-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 5px}
+#staff-area .diagnostic-readiness-detail-head h4{margin:0;color:#174c54;font-size:1.04rem}
+#staff-area button.diagnostic-readiness-close{margin:0;padding:5px 10px;min-height:35px;border:1px solid #d0e1df;border-radius:8px;background:#fff;color:#1a6259;font-size:.85rem;box-shadow:none}
+#staff-area .diagnostic-readiness-breakdown-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:7px 0;border-top:1px solid #dfeae8;color:#234852}
+#staff-area .diagnostic-readiness-breakdown-row>span:last-child{color:#876127;white-space:nowrap}
+#staff-area .diagnostic-readiness-breakdown-row>span[data-complete="true"]{color:#11766d;font-weight:700}
+@media(max-width:365px){
+ #staff-area .diagnostic-readiness-grid{gap:6px}
+ #staff-area .diagnostic-readiness-card{padding:8px 7px;gap:6px;min-height:100px}
+ #staff-area .diagnostic-readiness-subject{gap:3px}
+ #staff-area .diagnostic-readiness-subject strong{font-size:.94rem}
+ #staff-area .diagnostic-readiness-icon{width:22px;height:22px}
+ #staff-area .diagnostic-readiness-icon svg{width:15px;height:15px}
+ #staff-area .diagnostic-readiness-percent{font-size:.8rem}
+ #staff-area .diagnostic-readiness-foot{font-size:.84rem}
+}
+@media(max-width:345px){
+ #staff-area .diagnostic-readiness-head{flex-wrap:wrap;gap:3px}
+ #staff-area .diagnostic-readiness-subject{flex-basis:100%}
+ #staff-area .diagnostic-readiness-card{min-height:115px}
+}
+/* Leave breathing room even with a wide Arabic fallback font. */
+#staff-area .diagnostic-readiness-details{scroll-margin-block:12px 88px}
+@media(max-width:430px){
+ #staff-area .diagnostic-readiness-head{gap:6px}
+ #staff-area .diagnostic-readiness-subject{gap:4px}
+ #staff-area .diagnostic-readiness-subject strong{font-size:.92rem}
+ #staff-area .diagnostic-readiness-icon{width:23px;height:23px}
+ #staff-area .diagnostic-readiness-icon svg{width:16px;height:16px}
+ #staff-area .diagnostic-readiness-percent{font-size:.86rem}
+}
+@media(max-width:375px){
+ #staff-area .diagnostic-readiness-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px}
+ #staff-area .diagnostic-readiness-card:not(.subject-ecology) .diagnostic-readiness-subject{grid-column:1/-1}
+ #staff-area .diagnostic-readiness-card:not(.subject-ecology) .diagnostic-readiness-percent{grid-column:1/-1;justify-self:end}
+ #staff-area .diagnostic-readiness-card{min-height:116px}
+}
