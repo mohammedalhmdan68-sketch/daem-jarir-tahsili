@@ -1,0 +1,32 @@
+#staff-area .diagnostic-spec-grid{display:grid;gap:10px;padding:10px;min-width:0;border-top:1px solid #e3ebec;background:#f7fafb}
+#staff-area .diagnostic-spec-panel{padding:9px;border:1px solid #e0e9e9;background:#fff;border-radius:10px;min-width:0}
+#staff-area .diagnostic-spec-panel h4{margin:0 0 7px;color:#16465c;font-size:1.02rem;line-height:1.35}
+#staff-area .diagnostic-spec-table,#staff-area .diagnostic-level-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:4px;margin:0;text-align:center;color:#173e50;font-size:.88rem}
+#staff-area .diagnostic-spec-table th,#staff-area .diagnostic-level-table th{border:0;padding:2px;line-height:1.35;overflow-wrap:normal}
+#staff-area .diagnostic-spec-table thead th,#staff-area .diagnostic-level-table thead th{background:#edf3f4;border-radius:6px;padding:7px 2px;font-weight:700;color:#42616d}
+#staff-area .diagnostic-spec-table thead th:first-child{width:31%}
+#staff-area .diagnostic-spec-table tbody th{background:var(--tint);border-radius:7px;border-inline-start:3px solid var(--subject);font-weight:700;text-align:start;font-size:.91rem;padding-inline:5px}
+#staff-area .diagnostic-spec-table tr.subject-math{--subject:#235d97;--tint:#eef4fc}
+#staff-area .diagnostic-spec-table tr.subject-physics{--subject:#694e9a;--tint:#f2edf9}
+#staff-area .diagnostic-spec-table tr.subject-chemistry{--subject:#9b6529;--tint:#fcf3e5}
+#staff-area .diagnostic-spec-table tr.subject-biology{--subject:#11766d;--tint:#e9f5f0}
+#staff-area .diagnostic-spec-table tr.subject-ecology{--subject:#476e37;--tint:#edf5e8}
+#staff-area .diagnostic-spec-table td,#staff-area .diagnostic-level-table td{padding:0;border:0;vertical-align:middle}
+#staff-area .diagnostic-spec-number{min-height:49px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid #dfe8ea;border-radius:7px;padding:5px 1px;background:#fbfcfd;line-height:1.2}
+#staff-area .diagnostic-spec-number strong{color:var(--subject);font-size:1.22rem;font-variant-numeric:tabular-nums}
+#staff-area .diagnostic-spec-number span{font-size:.79rem;font-weight:400;line-height:1.3;color:#526875;white-space:normal}
+#staff-area .diagnostic-spec-table td[colspan="3"] .diagnostic-spec-number{flex-direction:row;gap:6px}
+#staff-area .diagnostic-level-table thead th:first-child{width:43%}
+#staff-area .diagnostic-level-table tbody th{font-weight:400;text-align:start;line-height:1.45;font-size:.85rem;padding-inline:3px}
+#staff-area .diagnostic-level-temporary{display:block;color:#966729;font-size:.76rem}
+#staff-area .diagnostic-level-count{display:grid;place-items:center;border:1px solid transparent;border-radius:7px;min-height:42px;font-size:1.13rem;font-variant-numeric:tabular-nums}
+#staff-area .diagnostic-level-count.level-easy{background:#eaf6ef;color:#277052;border-color:#d5ebde}
+#staff-area .diagnostic-level-count.level-medium{background:#fdf4e3;color:#936221;border-color:#f0e2c7}
+#staff-area .diagnostic-level-count.level-hard{background:#f8e9e5;color:#9b513d;border-color:#eed6ce}
+#staff-area .diagnostic-spec-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#staff-area .diagnostic-spec-meta>div{background:#fff;border:1px solid #e0e9e9;border-radius:9px;display:flex;flex-direction:column;gap:5px;justify-content:space-between;padding:9px;min-width:0}
+#staff-area .diagnostic-spec-meta>div>span{display:flex;align-items:center;gap:5px;color:#56717c;font-size:.84rem;line-height:1.35}
+#staff-area .diagnostic-spec-meta svg{width:17px;height:17px;flex:none;color:#186b63}
+#staff-area .diagnostic-spec-meta strong{color:#16465c;font-size:.95rem;line-height:1.35}
+@media(min-width:850px){#staff-area .diagnostic-spec-grid{grid-template-columns:1fr 1fr;align-items:start}#staff-area .diagnostic-spec-meta{grid-column:1/-1}}
+@media(max-width:350px){#staff-area .diagnostic-spec-grid{padding:5px;gap:7px}#staff-area .diagnostic-spec-panel{padding:5px}#staff-area .diagnostic-spec-table,#staff-area .diagnostic-level-table{border-spacing:3px}#staff-area .diagnostic-spec-table tbody th{font-size:.82rem;padding-inline:3px}#staff-area .diagnostic-spec-number span{font-size:.72rem}}
